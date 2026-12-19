@@ -4,7 +4,7 @@
 
 # RadialBar
 
-**A liquid-glass radial launcher for Windows.**<br>
+**A liquid-glass radial launcher for Windows, by Real Apps.**<br>
 Hold a mouse button, move toward what you want, let go.
 
 [![Release](https://img.shields.io/github/v/release/Joshua-Wiscombe/RadialBar?color=8a8f98&label=release)](https://github.com/Joshua-Wiscombe/RadialBar/releases/latest)
@@ -104,6 +104,17 @@ Right-click the RadialBar icon near the clock and choose **Settings**. Every cha
 
 ### Edit the menu
 
+<img src="docs/settings-menu.png" width="760" alt="The Menu page of the settings window: the lists on the left, and a preview where the selected pill has two dots to drag and a plus to add another.">
+
+You can edit the menu on the preview itself:
+
+- **Click** an item on the ring, or one of its pills further out, to pick it. Double-click to rename it.
+- **Drag the two dots** on a pill to make it wider or narrower. The group re-forms around the circle as you drag.
+- **Drag a pill** to turn its whole group round the ring, up to a quarter turn each way, when it sits too close to its neighbour.
+- **Press +** at the end of a group to add a pill.
+- **Drag an item on the ring** to move it to another place.
+- **Icon** lets you pick a built-in symbol, a picture file or a program's icon, or leave it automatic.
+
 The **Menu** page lists what is on the ring on the left and, for the item you pick, its options further out on the right. Add an item or an option, give it a name, and choose what it does: open a program, file, folder or web address, press a shortcut, type some text, or act as a folder that only holds options. **Up** and **Down** change the order, and **Remove** asks once before it removes.
 
 Each option further out has a **Size**. Make one smaller and the fan around it narrows, which helps when a wide fan reaches into the item next to it. Changes are saved as you make them and show in the preview straight away. The menu as it was when you opened Settings is kept as `menu.backup.json`.
@@ -162,6 +173,7 @@ Extras for any item:
 | `"outputs": true` | On an outer option: becomes one option for each connected sound output, with the one in use marked. |
 | `"nowPlaying": true` | Shows what is playing. On a main item it shows Play or Pause. |
 | `"size": 2` | Makes an outer option twice as wide as its neighbours. |
+| `"shift": 20` | On a ring item: turns its outer options that many degrees round the ring (from -90 to 90). |
 
 An item that switches sound output shows the name of the output in use. An item labelled `Mute` that presses `mute` reads **Unmute** while the sound is muted. The file may contain `//` comments, though **Find apps** rewrites the file without them. Settings are kept separately in `settings.json`; a value there wins over the same name in `menu.json`.
 

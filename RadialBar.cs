@@ -252,6 +252,7 @@ namespace RadialBar
         public bool Plate;      // dark icons get a light tile behind them so they stay visible
         public string Glyph;    // or a symbol drawn from an icon font
         public float Weight = 1f;   // how wide an outer option is next to its neighbours
+        public float Shift;         // how far, in degrees, this item's outer options are turned round the ring
         public bool IsVolume;       // an outer option that is a volume slider
         public bool IsNowPlaying;   // shows what is playing instead of a fixed name
         public bool IsMute;         // a Mute item: reads "Unmute" while the sound is muted
@@ -455,6 +456,7 @@ namespace RadialBar
             if (it.Steps.Count > 0 && it.Steps[0].Kind == "audio") it.ShowsOutput = true;
             if (B(d, "volume")) { it.IsVolume = true; it.Weight = 2f; if (string.IsNullOrEmpty(it.GlyphSpec)) it.GlyphSpec = "volume"; }
             if (B(d, "nowPlaying")) { it.IsNowPlaying = true; it.Weight = 1.4f; }
+            it.Shift = (float)Math.Max(-90, Math.Min(90, N(d, "shift", 0)));
             double size = N(d, "size", 0);
             if (size > 0) it.Weight = (float)Math.Max(0.6, Math.Min(4, size));
             return it;
@@ -512,6 +514,7 @@ namespace RadialBar
             {"lock",0xE72E},{"star",0xE734},{"link",0xE71B},{"delete",0xE74D},{"refresh",0xE72C},{"library",0xE8F1},
             {"terminal",0xE756},{"headphones",0xE7F6},{"speaker",0xE7F5},{"monitor",0xE7F4},{"circle",0xEA3A},{"pen",0xE70F},{"crop",0xE7A8},{"code",0xE943},{"photo",0xE91B},{"close",0xE711},{"home",0xE80F},{"send",0xE724}
         };
+        public static List<string> Names() { return new List<string>(map.Keys); }
         public static string Resolve(string spec)
         {
             int code;
@@ -777,7 +780,7 @@ namespace RadialBar
         public static void Span(Config c, int i, int j, out float a0, out float a1)
         {
             Item it = c.Items[i];
-            float fan = Fan(c, i), units = Units(it), at = -90 + i * 360f / c.Items.Count - fan / 2;
+            float fan = Fan(c, i), units = Units(it), at = -90 + i * 360f / c.Items.Count - fan / 2 + it.Shift;
             a0 = at; a1 = at;
             for (int k = 0; k <= j && k < it.Outer.Count; k++) { a0 = at; at += fan * it.Outer[k].Weight / units; a1 = at; }
         }
@@ -828,7 +831,7 @@ namespace RadialBar
             // While you are out in the outer ring, the open fan keeps the pointer even where it overlaps its neighbours.
             if (far && hover >= 0 && hover < n && c.Items[hover].Outer.Count > 0)
             {
-                float rel = Norm(ang - (-90 + hover * step));
+                float rel = Norm(ang - (-90 + hover * step) - c.Items[hover].Shift);
                 float fan = Fan(c, hover);
                 if (Math.Abs(rel) <= fan / 2) { sub = SubIndex(rel, fan, c.Items[hover]); return; }
             }
@@ -836,7 +839,7 @@ namespace RadialBar
             if (idx >= n) idx = n - 1;
             hover = idx; sub = -1;
             if (far && c.Items[idx].Outer.Count > 0)
-                sub = SubIndex(Norm(ang - (-90 + idx * step)), Fan(c, idx), c.Items[idx]);
+                sub = SubIndex(Norm(ang - (-90 + idx * step) - c.Items[idx].Shift), Fan(c, idx), c.Items[idx]);
         }
 
         public static GraphicsPath Annulus(float c, float r0, float r1)
@@ -3693,7 +3696,7 @@ namespace RadialBar
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             Application.EnableVisualStyles();
             string config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "menu.json");
-            string editTest = null, render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
+            string editTest = null, render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, iconsShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--config" && i + 1 < args.Length) config = Path.GetFullPath(args[++i]);
@@ -3713,6 +3716,7 @@ namespace RadialBar
                 else if (args[i] == "--page" && i + 1 < args.Length) page = int.Parse(args[++i]);
                 else if (args[i] == "--mark" && i + 1 < args.Length) markOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--finder-shot" && i + 1 < args.Length) finderShot = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--icons-shot" && i + 1 < args.Length) iconsShot = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--typed" && i + 1 < args.Length) typed = args[++i];
                 else if (args[i] == "--scan-test" && i + 1 < args.Length) scanOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--scan-dir" && i + 1 < args.Length) scanDir = args[++i];
@@ -3758,6 +3762,16 @@ namespace RadialBar
                     }
                     canvas.Save(markOut, ImageFormat.Png);
                 }
+                return;
+            }
+
+            if (iconsShot != null)
+            {
+                // Draws the icon chooser to a picture, without ever showing it.
+                using (Font small = Renderer.MakeFont("Segoe UI Variable Text", 9f * rs, "Segoe UI"))
+                using (IconPicker f = new IconPicker(rs, small, new Point(200, 900)))
+                using (Bitmap shot = f.Snapshot())
+                    shot.Save(iconsShot, ImageFormat.Png);
                 return;
             }
 

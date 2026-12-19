@@ -424,7 +424,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             float s = 18 * u;
             RectangleF r = new RectangleF(1 * u, (Height - s) / 2f, s, s);
@@ -543,7 +543,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             float right = Width - (bar.Visible ? bar.Width : 0) - 8 * u;
             if (rows.Count == 0)
@@ -569,7 +569,7 @@ namespace RadialBar
                 {
                     FoundApp a = rows[i];
                     float y = (i - top) * rowH;
-                    if (i == hotRow || a.Picked) Ui.Fill(g, new RectangleF(2 * u, y + 2 * u, right - 2 * u, rowH - 4 * u), 7 * u, i == hotRow ? Ui.Raised : Ui.Well);
+                    if (i == hotRow || a.Picked) Ui.Fill(g, new RectangleF(2 * u, y + 2 * u, right - 2 * u, rowH - 4 * u), 7 * u, i == hotRow ? Ui.RaisedHot : Ui.Raised);
                     float s = 18 * u;
                     Tick.Box(g, new RectangleF(14 * u, y + (rowH - s) / 2f, s, s), u, a.Picked, i == hotRow);
                     if (!a.IconTried)
@@ -608,6 +608,8 @@ namespace RadialBar
 
         const string Lead = "Tick where to look, then press Scan. It reads program names and icons only, and nothing leaves this PC.";
 
+        protected override void OnPaintBackground(PaintEventArgs e) { Glass.Back(e.Graphics, this); }
+
         public FinderForm(string menuPath, float u)
         {
             this.menuPath = menuPath; this.u = u;
@@ -621,6 +623,7 @@ namespace RadialBar
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false; ShowIcon = false;
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Ui.Bg;
+            Glass.Dress(this, null);
             KeyPreview = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
@@ -749,7 +752,7 @@ namespace RadialBar
 
         RectangleF StatusBox() { return new RectangleF(pad, add.Top, dest.Left - pad - 14 * u, add.Height); }
 
-        protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(Ui.Bg); Chrome(e.Graphics); }
+        protected override void OnPaint(PaintEventArgs e) { Glass.Back(e.Graphics, this); Chrome(e.Graphics); }
 
         void Say(string s) { status = s; Invalidate(Rectangle.Ceiling(StatusBox())); }
 
@@ -865,7 +868,7 @@ namespace RadialBar
             for (int i = 0; i < tick && i * 2 + 1 < all.Count; i++) all[i * 2 + 1].Picked = true;
             ShowCount();
             Bitmap b = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppArgb);
-            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Ui.Bg); Chrome(g); }
+            using (Graphics g = Graphics.FromImage(b)) { Glass.Back(g, this); Chrome(g); }
             foreach (Control c in Controls) c.DrawToBitmap(b, c.Bounds);
             return b;
         }

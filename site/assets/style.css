@@ -51,6 +51,7 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 .top nav a:hover{color:var(--text)}
 .brand{display:inline-flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:600 1.125rem/1 var(--display)}
 .brand img{border-radius:7px}
+.brand .by{font:500 .8125rem/1 var(--font);color:var(--muted);letter-spacing:.01em;margin-left:-2px;align-self:center;padding-top:.2em;white-space:nowrap}
 
 /* buttons */
 .cta{display:flex;flex-wrap:wrap;gap:12px}
@@ -203,7 +204,7 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
 .shot{margin:0;width:100%}
 .shot[hidden]{display:none}
 .shot img{width:100%;border-radius:16px;border:1px solid var(--line-2);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.settings-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:48px}
+.settings-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px;margin-top:48px}
 .settings-cols div{display:grid;gap:8px;align-content:start;border-top:1px solid var(--line-2);padding-top:18px}
 .settings-cols h3{font-size:1.125rem}
 .settings-cols p{color:var(--text-2);font-size:.96875rem}

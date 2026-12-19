@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RadialBar: a glass radial launcher for Windows</title>
+<title>RadialBar by Real Apps: a glass radial launcher for Windows</title>
 <meta name="description" content="RadialBar is a free, open-source quick launcher for Windows 10 and 11. Hold the middle mouse button, move toward an item, let go. One small program, no network, MIT licence.">
 <meta name="theme-color" content="#0c0d11">
 <link rel="preload" href="assets/fonts/FunnelDisplay.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/png" href="assets/icon-64.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="RadialBar: a glass radial launcher for Windows">
+<meta property="og:title" content="RadialBar by Real Apps: a glass radial launcher for Windows">
+<meta property="og:site_name" content="Real Apps">
 <meta property="og:description" content="Hold the middle mouse button and a circular glass menu opens around the pointer. Free and open source, under 300 KB.">
 <meta property="og:image" content="https://radialbar.pages.dev/assets/og.jpg">
 <meta property="og:url" content="https://radialbar.pages.dev/">
@@ -49,7 +50,7 @@
 </svg>
 
 <header class="top">
-  <a class="brand" href="#top" aria-label="RadialBar home"><img src="assets/icon-64.png" width="28" height="28" alt=""><span>RadialBar</span></a>
+  <a class="brand" href="#top" aria-label="RadialBar by Real Apps, home"><img src="assets/icon-64.png" width="28" height="28" alt=""><span>RadialBar</span><small class="by">by Real Apps</small></a>
   <nav aria-label="Main">
     <a href="#features">Features</a>
     <a href="#settings">Settings</a>
@@ -241,16 +242,20 @@
   <div class="sec-head">
     <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(90 8 8)"/></svg>Settings</p>
     <h2 id="settings-title">Set it up to feel right</h2>
-    <p class="sec-lead">A settings window with a live preview. Move a slider and the menu beside it changes.</p>
+    <p class="sec-lead">A glass settings window with a live preview. Move a slider and the menu beside it changes. Drag a pill and it resizes.</p>
   </div>
 
   <div class="shots">
     <div class="seg-ctl" role="tablist" aria-label="Settings page shown">
       <button type="button" role="tab" id="tab-look" aria-controls="shot-look" aria-selected="true">Look</button>
+      <button type="button" role="tab" id="tab-menu" aria-controls="shot-menu" aria-selected="false" tabindex="-1">Menu</button>
       <button type="button" role="tab" id="tab-buttons" aria-controls="shot-buttons" aria-selected="false" tabindex="-1">Buttons</button>
     </div>
     <figure id="shot-look" class="shot" role="tabpanel" aria-labelledby="tab-look">
-      <img src="assets/settings-look.webp" width="1400" height="875" alt="The RadialBar settings window, dark, on the Look page: sliders for size, blur, tint, edge bend, light and opacity, with a live menu preview on the right." loading="lazy">
+      <img src="assets/settings-look.webp" width="1400" height="875" alt="The RadialBar settings window, frosted glass, on the Look page: sliders for size, blur, tint, edge bend, light and opacity, with a live menu preview on the right." loading="lazy">
+    </figure>
+    <figure id="shot-menu" class="shot" role="tabpanel" aria-labelledby="tab-menu">
+      <img src="assets/settings-menu.webp" width="1400" height="875" alt="The RadialBar settings window on the Menu page: the list of items, and a preview where the Volume pill has two dots to drag and a plus to add another." loading="lazy">
     </figure>
     <figure id="shot-buttons" class="shot" role="tabpanel" aria-labelledby="tab-buttons">
       <img src="assets/settings-buttons.webp" width="1400" height="875" alt="The RadialBar settings window on the Buttons page." loading="lazy">
@@ -265,6 +270,10 @@
     <div>
       <h3>Feel</h3>
       <p>Animation speed, hold delay and sounds.</p>
+    </div>
+    <div>
+      <h3>Menu</h3>
+      <p>Click a pill in the preview to edit it. Drag its dots to make it wider or narrower, drag it to turn its group, press + to add one. Rename it and pick its icon.</p>
     </div>
     <div>
       <h3>Buttons</h3>
@@ -340,8 +349,8 @@
 </main>
 
 <footer class="foot">
-  <span class="brand"><img src="assets/icon-64.png" width="24" height="24" alt=""><span>RadialBar</span></span>
-  <span>MIT licence. For Windows 10 and 11.</span>
+  <span class="brand"><img src="assets/icon-64.png" width="24" height="24" alt=""><span>RadialBar</span><small class="by">by Real Apps</small></span>
+  <span>Made by Real Apps. MIT licence. For Windows 10 and 11.</span>
   <a href="https://github.com/Joshua-Wiscombe/RadialBar">github.com/Joshua-Wiscombe/RadialBar</a>
 </footer>
 

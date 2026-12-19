@@ -24,7 +24,7 @@ namespace RadialBar
 
         public PickList(float u, Font font, Font small) : base(u) { this.font = font; this.small = small; TabStop = true; }
 
-        public int RowH { get { return (int)(22 * u); } }
+        public int RowH { get { return (int)(20 * u); } }
         public int Pad { get { return (int)(4 * u); } }
         int At(int y) { int i = (y - Pad) / RowH; return y >= Pad && i < Rows.Count ? i : -1; }
 
@@ -49,11 +49,11 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             RectangleF all = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            Ui.Fill(g, all, 8 * u, Ui.Well);
-            Ui.Outline(g, all, 8 * u, KeyFocus ? Ui.Accent : Ui.Line, Math.Max(1f, 1.2f * u));
+            Ui.Fill(g, all, 12 * u, Ui.Sunk);
+            Ui.Outline(g, all, 12 * u, KeyFocus ? Ui.Accent : Ui.Line, Math.Max(1f, 1.2f * u));
             using (SolidBrush text = new SolidBrush(Ui.Text))
             using (SolidBrush dim = new SolidBrush(Ui.Dim))
             using (StringFormat near = new StringFormat())
@@ -72,10 +72,10 @@ namespace RadialBar
                     RectangleF r = new RectangleF(Pad, Pad + i * RowH, Width - 2 * Pad, RowH);
                     if (i == Index)
                     {
-                        Ui.Fill(g, r, 5 * u, Active ? Ui.RaisedHot : Ui.Raised);
-                        if (Active) Ui.Fill(g, new RectangleF(r.X + 2 * u, r.Y + 5 * u, 3 * u, r.Height - 10 * u), 1.5f * u, Ui.Accent);
+                        Ui.Fill(g, r, r.Height / 2, Active ? Ui.RaisedHot : Ui.Raised);
+                        if (Active) Ui.Rim(g, r, r.Height / 2, Math.Max(1f, 1.1f * u));
                     }
-                    else if (i == hotIndex) Ui.Fill(g, r, 5 * u, Color.FromArgb(47, 47, 51));
+                    else if (i == hotIndex) Ui.Fill(g, r, r.Height / 2, Ui.Hover);
                     string note = i < Notes.Count ? Notes[i] : "";
                     float noteW = note.Length == 0 ? 0 : g.MeasureString(note, small).Width + 4 * u;
                     g.DrawString(Rows[i], font, text, new RectangleF(r.X + 10 * u, r.Y, r.Width - 16 * u - noteW, r.Height), near);
@@ -113,7 +113,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             using (SolidBrush text = new SolidBrush(Ui.Text))
             using (SolidBrush dim = new SolidBrush(Ui.Dim))
@@ -130,6 +130,109 @@ namespace RadialBar
                 foreach (Caption c in Captions)
                     if (c.Show && c.Text.Length > 0) g.DrawString(c.Text, c.Font, c.Dim ? dim : text, c.Box, c.Far ? far : near);
             }
+        }
+    }
+
+    // The built-in symbols, laid out to pick one from.
+    sealed class GlyphGrid : Piece
+    {
+        public readonly List<string> Names = Glyphs.Names();
+        public event Action<string> Picked;
+        readonly Font font;
+        readonly int cols;
+        int hotIndex = -1;
+
+        public GlyphGrid(float u, Font font, int cols) : base(u)
+        {
+            this.font = font; this.cols = cols;
+            Size = new Size(cols * Tile, ((Names.Count + cols - 1) / cols) * Tile);
+        }
+
+        public int Tile { get { return (int)(38 * u); } }
+        int At(Point p) { int c = p.X / Tile, i = (p.Y / Tile) * cols + c; return p.X >= 0 && p.Y >= 0 && c < cols && i < Names.Count ? i : -1; }
+        protected override void OnMouseMove(MouseEventArgs e) { int i = At(e.Location); if (i != hotIndex) { hotIndex = i; Invalidate(); } base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { hotIndex = -1; base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            int i = At(e.Location);
+            if (e.Button == MouseButtons.Left && i >= 0 && Picked != null) Picked(Names[i]);
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Glass.Back(g, this);
+            Ui.Smooth(g);
+            using (SolidBrush text = new SolidBrush(Ui.Text))
+            using (StringFormat mid = new StringFormat())
+            {
+                mid.Alignment = StringAlignment.Center; mid.LineAlignment = StringAlignment.Center; mid.FormatFlags = StringFormatFlags.NoWrap;
+                for (int i = 0; i < Names.Count; i++)
+                {
+                    RectangleF r = new RectangleF((i % cols) * Tile + 3 * u, (i / cols) * Tile + 3 * u, Tile - 6 * u, Tile - 6 * u);
+                    if (i == hotIndex) { Ui.Fill(g, r, 10 * u, Ui.RaisedHot); Ui.Rim(g, r, 10 * u, Math.Max(1f, 1.1f * u)); }
+                    g.DrawString(Glyphs.Resolve(Names[i]), font, text, new RectangleF(r.X, r.Y + 2 * u, r.Width, r.Height), mid);
+                }
+            }
+        }
+    }
+
+    // A small window to choose an item's icon: a symbol, a picture file, or whatever the app finds by itself.
+    sealed class IconPicker : Form
+    {
+        public int Result;       // 1 a symbol, 2 a picture file, 3 automatic; 0 nothing chosen
+        public string Glyph;
+        readonly Font glyphFont;
+        readonly float u;
+
+        public IconPicker(float u, Font small, Point above)
+        {
+            this.u = u;
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None; BackColor = Ui.Bg; KeyPreview = true;
+            glyphFont = Renderer.MakeFont("Segoe Fluent Icons", 18 * u, "Segoe MDL2 Assets");
+            int pad = (int)(12 * u), gap = (int)(8 * u), bh = (int)(32 * u);
+            GlyphGrid grid = new GlyphGrid(u, glyphFont, 7);
+            grid.Location = new Point(pad, pad);
+            string[] names = { "Automatic", "Picture file", "Cancel" };
+            int bw = (grid.Width - 2 * gap) / 3, by = grid.Bottom + gap;
+            for (int i = 0; i < 3; i++)
+            {
+                int kind = i == 0 ? 3 : i == 1 ? 2 : 0;
+                PushButton b = new PushButton(u, small, names[i]);
+                b.SetBounds(pad + i * (bw + gap), by, bw, bh);
+                b.Pressed += delegate { Result = kind; Close(); };
+                Controls.Add(b);
+            }
+            Controls.Add(grid);
+            ClientSize = new Size(grid.Width + 2 * pad, by + bh + pad);
+            Rectangle area = Screen.FromPoint(above).WorkingArea;
+            Location = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, above.X)), Math.Max(area.Top, above.Y - Height - (int)(6 * u)));
+            grid.Picked += delegate(string n) { Glyph = n; Result = 1; Close(); };
+            Glass.Dress(this, null);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Glass.Back(e.Graphics, this);
+            Ui.Smooth(e.Graphics);
+            using (Pen p = new Pen(Color.FromArgb(70, 255, 255, 255), Math.Max(1f, u))) e.Graphics.DrawRectangle(p, 0.5f, 0.5f, ClientSize.Width - 1, ClientSize.Height - 1);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Escape) Close(); base.OnKeyDown(e); }
+        protected override void OnFormClosed(FormClosedEventArgs e) { glyphFont.Dispose(); base.OnFormClosed(e); }
+
+        static void MakeHandles(Control c) { IntPtr h = c.Handle; foreach (Control k in c.Controls) MakeHandles(k); }
+
+        // The window as a picture, without showing it.
+        public Bitmap Snapshot()
+        {
+            MakeHandles(this);
+            Bitmap b = new Bitmap(ClientSize.Width, ClientSize.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b)) Glass.Back(g, this);
+            foreach (Control c in Controls) c.DrawToBitmap(b, c.Bounds);
+            return b;
         }
     }
 
@@ -158,10 +261,13 @@ namespace RadialBar
         readonly System.Windows.Forms.Timer saveTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer armTimer = new System.Windows.Forms.Timer();
         readonly float valueY, hintY;
+        readonly PushButton icon;
+        readonly EditorPage.Caption iconCap, iconNote;
+        readonly Font small;
 
         public MenuEditor(string path, float u, Font hFont, Font tFont, Font dFont, int width, int height, Action saved, Action<int, int, int, bool> point, Action<string> say)
         {
-            this.path = path; this.u = u; this.saved = saved; this.point = point; this.say = say;
+            this.path = path; this.u = u; this.saved = saved; this.point = point; this.say = say; small = dFont;
             Page = new EditorPage(u, "Menu", hFont, width, height);
 
             int pad = (int)(32 * u), w = width - 2 * pad, gap = (int)(12 * u), colW = (w - gap) / 2;
@@ -218,7 +324,14 @@ namespace RadialBar
             y += (int)(40 * u);
             hintY = y;
             hint = Page.Put("", fx, y, fw, 20 * u, dFont, true);
-            y += (int)(28 * u);
+            y += (int)(24 * u);
+
+            iconCap = Page.Put("Icon", pad, y + 6 * u, labelW, 22 * u, tFont, false);
+            icon = new PushButton(u, dFont, "Choose");
+            icon.SetBounds(fx, y, (int)(92 * u), (int)(32 * u));
+            Page.Controls.Add(icon);
+            iconNote = Page.Put("", fx + 104 * u, y + 7 * u, fw - 104 * u, 20 * u, dFont, true);
+            y += (int)(40 * u);
 
             sizeCap = Page.Put("Size", pad, y + 6 * u, labelW, 22 * u, tFont, false);
             size = new Slider(u);
@@ -239,6 +352,7 @@ namespace RadialBar
             name.Box.TextChanged += delegate { NameTyped(); };
             value.Box.TextChanged += delegate { ValueTyped(); };
             does.Changed += delegate { KindPicked(); };
+            icon.Pressed += delegate { IconPressed(); };
             size.Changed += delegate { SizeMoved(); };
             saveTimer.Interval = 180; saveTimer.Tick += delegate { SaveNow(); };
             armTimer.Interval = 3000; armTimer.Tick += delegate { Disarm(); };
@@ -415,6 +529,7 @@ namespace RadialBar
             if (has && opt >= 0) size.Put(Math.Min(3.0, SizeOf(d)));
             sizeVal.Show = has && opt >= 0; sizeVal.Text = has ? Pct(SizeOf(d)) : "";
             sizeNote.Show = has && opt < 0;
+            icon.Visible = has; iconCap.Show = has; iconNote.Show = has; iconNote.Text = has ? IconText(d) : "";
             filling = false;
             ShowKind(has && special == null);
             Tell();
@@ -576,6 +691,87 @@ namespace RadialBar
             Fill(); Touched();
         }
 
+        // ------------------------------------------------------------ what the preview asks for
+        public bool CanAddOption()
+        {
+            if (broken || sel < 0 || sel >= items.Count) return false;
+            List<object> o = Outer(sel, false);
+            return o == null || o.Count < MenuFile.OuterMax;
+        }
+
+        public void FocusName() { if (Cur() != null) { name.Box.Focus(); name.Box.SelectAll(); } }
+
+        // Picks an option by its place in the menu as drawn, where the sound outputs take up several places.
+        public void PickShown(int i, int shown, int outs)
+        {
+            List<object> o = Outer(i, false);
+            if (o == null) return;
+            int pos = 0;
+            for (int k = 0; k < o.Count; k++)
+            {
+                int span = Flag(D(o[k]), "outputs") ? outs : 1;
+                if (shown < pos + span) { Select(i, k); return; }
+                pos += span;
+            }
+        }
+
+        public void SetSize(double v) { if (opt >= 0 && Cur() != null) size.Set(Math.Min(3.0, v)); }
+
+        // How far the item's group of options is turned round the ring, in degrees.
+        public void SetShift(float deg)
+        {
+            Dictionary<string, object> d = sel >= 0 && sel < items.Count ? D(items[sel]) : null;
+            if (broken || d == null) return;
+            if (deg == 0) d.Remove("shift"); else d["shift"] = (double)deg;
+            Touched();
+        }
+
+        public void MoveItemTo(int to)
+        {
+            if (broken || sel < 0 || sel >= items.Count || to < 0 || to >= items.Count || to == sel) return;
+            object o = items[sel];
+            items.RemoveAt(sel); items.Insert(to, o);
+            sel = to; opt = -1;
+            Fill(); Touched();
+        }
+
+        static string IconText(Dictionary<string, object> d)
+        {
+            string file = Str(d, "icon"), glyph = Str(d, "glyph");
+            if (file.Length > 0) { try { return "Picture: " + Path.GetFileName(file); } catch { return "Picture"; } }
+            return glyph.Length > 0 ? "Symbol: " + glyph : "Automatic";
+        }
+
+        public void SetIcon(string glyph, string file)
+        {
+            Dictionary<string, object> d = Cur();
+            if (broken || d == null) return;
+            d.Remove("icon"); d.Remove("glyph");
+            if (glyph != null) d["glyph"] = glyph; else if (file != null) d["icon"] = file;
+            iconNote.Text = IconText(d); Page.Invalidate();
+            Touched();
+        }
+
+        void IconPressed()
+        {
+            if (broken || Cur() == null) return;
+            int result; string glyph;
+            using (IconPicker p = new IconPicker(u, small, icon.PointToScreen(Point.Empty)))
+            {
+                p.ShowDialog(Page.FindForm());
+                result = p.Result; glyph = p.Glyph;
+            }
+            if (result == 1) SetIcon(glyph, null);
+            else if (result == 3) SetIcon(null, null);
+            else if (result == 2)
+                using (OpenFileDialog f = new OpenFileDialog())
+                {
+                    f.Title = "Pick a picture, or a program to borrow the icon of";
+                    f.Filter = "Pictures and programs|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico;*.exe;*.lnk|All files|*.*";
+                    if (f.ShowDialog(Page.FindForm()) == DialogResult.OK) SetIcon(null, f.FileName);
+                }
+        }
+
         // ------------------------------------------------------------ a run-through without a window on screen
         // Makes a handful of changes the way the controls make them, saves, and reports what the app then reads back.
         public string SelfTest()
@@ -597,7 +793,8 @@ namespace RadialBar
             name.Box.Text = "Paste"; does.Pick(1); value.Box.Text = "ctrl+v"; size.Set(1.5);
             AddOption();
             name.Box.Text = "Gone"; RemoveNow();
-            b.AppendLine("added option Paste, added and removed option Gone");
+            SetIcon("paste", null);
+            b.AppendLine("added option Paste with the paste symbol, added and removed option Gone");
             Select(0, -1); Move(1);
             b.AppendLine("moved the first item down");
             Flush();

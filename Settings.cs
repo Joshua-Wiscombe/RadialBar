@@ -19,13 +19,15 @@ namespace RadialBar
     {
         public static readonly Color Bg = Color.FromArgb(30, 30, 32);
         public static readonly Color Side = Color.FromArgb(23, 23, 25);
-        public static readonly Color Well = Color.FromArgb(40, 40, 43);
-        public static readonly Color Raised = Color.FromArgb(52, 52, 56);
-        public static readonly Color RaisedHot = Color.FromArgb(64, 64, 69);
-        public static readonly Color Line = Color.FromArgb(48, 48, 52);
-        public static readonly Color Text = Color.FromArgb(242, 242, 244);
-        public static readonly Color Dim = Color.FromArgb(160, 160, 168);
-        public static readonly Color Track = Color.FromArgb(84, 84, 90);
+        public static readonly Color Well = Color.FromArgb(27, 28, 33);                 // solid: text boxes sit on it
+        public static readonly Color Sunk = Color.FromArgb(92, 0, 0, 0);                // a see-through hollow in the glass
+        public static readonly Color Raised = Color.FromArgb(38, 255, 255, 255);        // a see-through pill on the glass
+        public static readonly Color RaisedHot = Color.FromArgb(62, 255, 255, 255);
+        public static readonly Color Hover = Color.FromArgb(20, 255, 255, 255);
+        public static readonly Color Line = Color.FromArgb(30, 255, 255, 255);
+        public static readonly Color Text = Color.FromArgb(244, 244, 247);
+        public static readonly Color Dim = Color.FromArgb(182, 184, 194);
+        public static readonly Color Track = Color.FromArgb(64, 255, 255, 255);
         public static readonly Color Accent = ReadAccent();
 
         static Color ReadAccent()
@@ -70,11 +72,123 @@ namespace RadialBar
             using (Pen pen = new Pen(c, width)) g.DrawPath(pen, p);
         }
 
+        // The bright upper edge and faint lower edge that make a shape read as a piece of glass.
+        public static void Rim(Graphics g, RectangleF r, float rad, float width)
+        {
+            if (r.Width < 2 || r.Height < 2) return;
+            using (GraphicsPath p = Round(r, rad))
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Color.FromArgb(86, 255, 255, 255), Color.FromArgb(12, 255, 255, 255), 90f))
+            using (Pen pen = new Pen(b, width)) g.DrawPath(pen, p);
+        }
+
         public static void Smooth(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        }
+    }
+
+    // What the windows are made of: a small, blurred copy of the desktop, tinted dark, that every piece of a
+    // window paints as its background. It moves with the window, so the window reads as frosted glass.
+    static class Glass
+    {
+        static Bitmap desk;            // tiny on purpose: stretched back up, it is the blur
+        static Rectangle deskArea;     // the part of the screen it shows
+        static readonly Dictionary<Form, Bitmap> skins = new Dictionary<Form, Bitmap>();
+        static readonly Dictionary<Form, Action<Graphics, Size>> extras = new Dictionary<Form, Action<Graphics, Size>>();
+
+        // Takes the copy. With real false nothing is read from the screen and a made-up wallpaper stands in.
+        public static void Capture(Rectangle area, bool real)
+        {
+            if (desk != null) { desk.Dispose(); desk = null; }
+            if (area.Width < 8 || area.Height < 8) area = new Rectangle(0, 0, 1920, 1080);
+            deskArea = area;
+            int w = Math.Max(8, area.Width / 40), h = Math.Max(8, area.Height / 40);
+            desk = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            Bitmap src = null;
+            try
+            {
+                if (real)
+                {
+                    src = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb);
+                    using (Graphics g = Graphics.FromImage(src)) g.CopyFromScreen(area.X, area.Y, 0, 0, area.Size);
+                }
+                else src = Program.Backdrop(0, 320);
+                // Down in two steps, each one an average, so no single bright pixel survives.
+                using (Bitmap mid = new Bitmap(w * 5, h * 5, PixelFormat.Format32bppPArgb))
+                using (ImageAttributes ia = new ImageAttributes())
+                {
+                    ia.SetWrapMode(WrapMode.TileFlipXY);
+                    using (Graphics g = Graphics.FromImage(mid))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.DrawImage(src, new Rectangle(0, 0, mid.Width, mid.Height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                    }
+                    using (Graphics g = Graphics.FromImage(desk))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.DrawImage(mid, new Rectangle(0, 0, w, h), 0, 0, mid.Width, mid.Height, GraphicsUnit.Pixel, ia);
+                    }
+                }
+            }
+            catch { using (Graphics g = Graphics.FromImage(desk)) g.Clear(Color.FromArgb(44, 48, 66)); }
+            finally { if (src != null) src.Dispose(); }
+        }
+
+        // Gives a window its glass, and keeps it right as the window moves. extra may shade parts of it.
+        public static void Dress(Form f, Action<Graphics, Size> extra)
+        {
+            if (desk == null) Capture(Screen.FromPoint(Cursor.Position).Bounds, false);
+            extras[f] = extra;
+            Build(f);
+            f.Move += delegate { Build(f); f.Invalidate(true); };
+            f.ClientSizeChanged += delegate { Build(f); f.Invalidate(true); };
+            f.FormClosed += delegate
+            {
+                Bitmap b;
+                if (skins.TryGetValue(f, out b)) { b.Dispose(); skins.Remove(f); }
+                extras.Remove(f);
+            };
+        }
+
+        static void Build(Form f)
+        {
+            Size cs = f.ClientSize;
+            if (cs.Width < 1 || cs.Height < 1 || desk == null) return;
+            Bitmap old;
+            skins.TryGetValue(f, out old);
+            Bitmap b = old != null && old.Size == cs ? old : new Bitmap(cs.Width, cs.Height, PixelFormat.Format32bppPArgb);
+            Point at = f.IsHandleCreated && f.Visible ? f.PointToScreen(Point.Empty) : f.Location;
+            using (Graphics g = Graphics.FromImage(b))
+            using (ImageAttributes ia = new ImageAttributes())
+            {
+                ia.SetWrapMode(WrapMode.TileFlipXY);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half;
+                float kx = desk.Width / (float)deskArea.Width, ky = desk.Height / (float)deskArea.Height;
+                g.DrawImage(desk, new Rectangle(0, 0, cs.Width, cs.Height), (at.X - deskArea.X) * kx, (at.Y - deskArea.Y) * ky, cs.Width * kx, cs.Height * ky, GraphicsUnit.Pixel, ia);
+                using (SolidBrush tint = new SolidBrush(Color.FromArgb(176, 14, 15, 20))) g.FillRectangle(tint, 0, 0, cs.Width, cs.Height);
+                // A soft sheen from the top, as on the menu's own glass.
+                using (LinearGradientBrush sheen = new LinearGradientBrush(new Rectangle(0, -1, cs.Width, cs.Height / 2 + 2), Color.FromArgb(30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                    g.FillRectangle(sheen, 0, 0, cs.Width, cs.Height / 2);
+                Action<Graphics, Size> extra;
+                if (extras.TryGetValue(f, out extra) && extra != null) extra(g, cs);
+            }
+            if (b != old) { if (old != null) old.Dispose(); skins[f] = b; }
+        }
+
+        // Paints the part of the window's glass that lies behind a piece of it.
+        public static void Back(Graphics g, Control c)
+        {
+            int x = 0, y = 0;
+            Control k = c;
+            while (k != null && !(k is Form)) { x += k.Left; y += k.Top; k = k.Parent; }
+            Bitmap b;
+            if (k == null || !skins.TryGetValue((Form)k, out b)) { g.Clear(c.BackColor); return; }
+            CompositingMode was = g.CompositingMode;
+            g.CompositingMode = CompositingMode.SourceCopy;
+            g.DrawImage(b, new Rectangle(-x, -y, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel);
+            g.CompositingMode = was;
         }
     }
 
@@ -137,19 +251,20 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             float y = Height / 2f, x0 = Bleed, x1 = Width - Bleed, th = 4 * u;
             float xt = x0 + (x1 - x0) * (float)((Value - Min) / Math.Max(1e-9, Max - Min));
             Ui.Fill(g, new RectangleF(x0, y - th / 2, x1 - x0, th), th / 2, Ui.Track);
             if (xt - x0 > 1) Ui.Fill(g, new RectangleF(x0, y - th / 2, xt - x0, th), th / 2, Ui.Accent);
             float r = 10 * u, dot = (drag ? 4.6f : hot ? 6.4f : 5.2f) * u;
-            using (SolidBrush knob = new SolidBrush(Color.FromArgb(70, 70, 76)))
-            using (Pen edge = new Pen(Color.FromArgb(96, 96, 104), Math.Max(1f, u)))
+            using (SolidBrush shade = new SolidBrush(Color.FromArgb(70, 0, 0, 0)))
+            using (LinearGradientBrush knob = new LinearGradientBrush(new RectangleF(xt - r, y - r - 1, 2 * r, 2 * r + 2), Color.FromArgb(235, 255, 255, 255), Color.FromArgb(150, 225, 230, 240), 90f))
             using (SolidBrush centre = new SolidBrush(Ui.Accent))
             {
+                g.FillEllipse(shade, xt - r, y - r + 1.5f * u, 2 * r, 2 * r);
                 g.FillEllipse(knob, xt - r, y - r, 2 * r, 2 * r);
-                g.DrawEllipse(edge, xt - r, y - r, 2 * r, 2 * r);
+                Ui.Rim(g, new RectangleF(xt - r, y - r, 2 * r, 2 * r), r, Math.Max(1f, 1.2f * u));
                 g.FillEllipse(centre, xt - dot, y - dot, 2 * dot, 2 * dot);
             }
             if (KeyFocus) using (Pen ring = new Pen(Ui.Text, 1.6f * u)) g.DrawEllipse(ring, xt - r - 2.4f * u, y - r - 2.4f * u, 2 * r + 4.8f * u, 2 * r + 4.8f * u);
@@ -171,7 +286,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             RectangleF pill = new RectangleF(4 * u, 4 * u, 40 * u, 20 * u);
             float r = (hot ? 7f : 6f) * u, cy = pill.Y + pill.Height / 2;
@@ -182,8 +297,8 @@ namespace RadialBar
             }
             else
             {
-                Ui.Fill(g, pill, 10 * u, hot ? Ui.Raised : Ui.Well);
-                Ui.Outline(g, pill, 10 * u, Ui.Dim, Math.Max(1f, 1.1f * u));
+                Ui.Fill(g, pill, 10 * u, hot ? Ui.Raised : Ui.Sunk);
+                Ui.Rim(g, pill, 10 * u, Math.Max(1f, 1.1f * u));
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(206, 206, 212))) g.FillEllipse(b, pill.X + 10 * u - r, cy - r, 2 * r, 2 * r);
             }
             if (KeyFocus) { pill.Inflate(2.6f * u, 2.6f * u); Ui.Outline(g, pill, 12.6f * u, Ui.Text, 1.6f * u); }
@@ -223,10 +338,12 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             RectangleF all = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            Ui.Fill(g, all, 8 * u, Ui.Well);
+            float cap = all.Height / 2;
+            Ui.Fill(g, all, cap, Ui.Sunk);
+            Ui.Outline(g, all, cap, Ui.Line, Math.Max(1f, u));
             int n = Options.Length;
             if (n > 0)
             {
@@ -240,13 +357,13 @@ namespace RadialBar
                     for (int i = 0; i < n; i++)
                     {
                         RectangleF seg = new RectangleF(all.X + i * w + inset, all.Y + inset, w - 2 * inset, all.Height - 2 * inset);
-                        if (i == Index) Ui.Fill(g, seg, 6 * u, Ui.RaisedHot);
-                        else if (i == hotIndex) Ui.Fill(g, seg, 6 * u, Color.FromArgb(47, 47, 51));
+                        if (i == Index) { Ui.Fill(g, seg, seg.Height / 2, Ui.RaisedHot); Ui.Rim(g, seg, seg.Height / 2, Math.Max(1f, 1.1f * u)); }
+                        else if (i == hotIndex) Ui.Fill(g, seg, seg.Height / 2, Ui.Hover);
                         g.DrawString(Options[i], font, i == Index || i == hotIndex ? on : off, seg, fmt);
                     }
                 }
             }
-            if (KeyFocus) Ui.Outline(g, all, 8 * u, Ui.Text, 1.6f * u);
+            if (KeyFocus) Ui.Outline(g, all, all.Height / 2, Ui.Text, 1.6f * u);
         }
     }
 
@@ -284,7 +401,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             int mark = (int)(24 * u);
             using (Bitmap m = App.DrawMark(mark, Ui.Text)) g.DrawImageUnscaled(m, (int)(20 * u), (int)(26 * u));
@@ -299,15 +416,16 @@ namespace RadialBar
                     RectangleF row = new RectangleF(10 * u, First + i * RowH + 2 * u, Width - 20 * u, RowH - 4 * u);
                     if (i == Index)
                     {
-                        Ui.Fill(g, row, 6 * u, Ui.Well);
-                        Ui.Fill(g, new RectangleF(row.X, row.Y + row.Height / 2 - 8 * u, 3 * u, 16 * u), 1.5f * u, Ui.Accent);
+                        Ui.Fill(g, row, row.Height / 2, Ui.Raised);
+                        Ui.Rim(g, row, row.Height / 2, Math.Max(1f, 1.1f * u));
+                        Ui.Fill(g, new RectangleF(row.X + 7 * u, row.Y + row.Height / 2 - 3 * u, 6 * u, 6 * u), 3 * u, Ui.Accent);
                     }
-                    else if (i == hotIndex) Ui.Fill(g, row, 6 * u, Color.FromArgb(32, 32, 35));
-                    g.DrawString(Items[i], font, i == Index || i == hotIndex ? text : dim, new RectangleF(row.X + 16 * u, row.Y, row.Width - 20 * u, row.Height), fmt);
+                    else if (i == hotIndex) Ui.Fill(g, row, row.Height / 2, Ui.Hover);
+                    g.DrawString(Items[i], font, i == Index || i == hotIndex ? text : dim, new RectangleF(row.X + 20 * u, row.Y, row.Width - 24 * u, row.Height), fmt);
                 }
             }
             if (KeyFocus && Index >= 0 && Index < Items.Length)
-                Ui.Outline(g, new RectangleF(10 * u, First + Index * RowH + 2 * u, Width - 20 * u, RowH - 4 * u), 6 * u, Ui.Text, 1.6f * u);
+                Ui.Outline(g, new RectangleF(10 * u, First + Index * RowH + 2 * u, Width - 20 * u, RowH - 4 * u), (RowH - 4 * u) / 2, Ui.Text, 1.6f * u);
         }
     }
 
@@ -333,17 +451,19 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            Ui.Fill(g, r, 6 * u, down ? Ui.Well : hot ? Ui.RaisedHot : Ui.Raised);
+            float cap = r.Height / 2;
+            Ui.Fill(g, r, cap, down ? Ui.Sunk : hot ? Ui.RaisedHot : Ui.Raised);
+            Ui.Rim(g, r, cap, Math.Max(1f, 1.1f * u));
             using (StringFormat fmt = new StringFormat())
             using (SolidBrush b = new SolidBrush(Ui.Text))
             {
                 fmt.Alignment = StringAlignment.Center; fmt.LineAlignment = StringAlignment.Center; fmt.FormatFlags = StringFormatFlags.NoWrap;
                 g.DrawString(Text, font, b, r, fmt);
             }
-            if (KeyFocus) Ui.Outline(g, r, 6 * u, Ui.Text, 1.6f * u);
+            if (KeyFocus) Ui.Outline(g, r, cap, Ui.Text, 1.6f * u);
         }
     }
 
@@ -372,11 +492,12 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            Ui.Fill(g, r, 6 * u, Ui.Well);
-            Ui.Outline(g, r, 6 * u, Box.Focused ? Ui.Accent : Ui.Line, Math.Max(1f, 1.2f * u));
+            Ui.Fill(g, r, 10 * u, Ui.Well);
+            if (Box.Focused) Ui.Outline(g, r, 10 * u, Ui.Accent, Math.Max(1f, 1.2f * u));
+            else Ui.Rim(g, r, 10 * u, Math.Max(1f, 1.1f * u));
         }
     }
 
@@ -422,7 +543,7 @@ namespace RadialBar
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             using (SolidBrush text = new SolidBrush(Ui.Text))
             using (SolidBrush dim = new SolidBrush(Ui.Dim))
@@ -455,35 +576,48 @@ namespace RadialBar
         public float Alpha = 1f, Zoom = 1f;
         public string Caption = "";
         public Font HeadFont, CapFont;
+        public bool Dragging;        // while true the pointer is followed even outside the preview
         public event Action<float, float, bool> Pointer;   // how far the pointer is from the middle of the preview, and whether it is on it
-        public event EventHandler Clicked;
+        public event Action<float, float> Press, Twice;    // a press and a double press, measured the same way
+        public event Action Release;
+        public Action<Graphics, float, float, float> Over; // draws on top of the menu: the middle of the preview, and its zoom
 
         public Stage(float u) : base(u) { SetStyle(ControlStyles.Selectable, false); BackColor = Ui.Side; }
 
         void Tell(Point p)
         {
             if (Pointer == null) return;
-            bool inside = Box.Contains(p);
+            bool inside = Dragging || Box.Contains(p);
             Pointer(inside ? p.X - (Box.X + Box.Width / 2f) : 0, inside ? p.Y - (Box.Y + Box.Height / 2f) : 0, inside);
         }
         protected override void OnMouseMove(MouseEventArgs e) { Tell(e.Location); base.OnMouseMove(e); }
-        protected override void OnMouseLeave(EventArgs e) { if (Pointer != null) Pointer(0, 0, false); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left && Box.Contains(e.Location) && Clicked != null) Clicked(this, EventArgs.Empty); base.OnMouseDown(e); }
+        protected override void OnMouseLeave(EventArgs e) { if (Pointer != null && !Dragging) Pointer(0, 0, false); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && Box.Contains(e.Location))
+            {
+                float dx = e.X - (Box.X + Box.Width / 2f), dy = e.Y - (Box.Y + Box.Height / 2f);
+                if (e.Clicks >= 2) { if (Twice != null) Twice(dx, dy); }
+                else if (Press != null) Press(dx, dy);
+            }
+            base.OnMouseDown(e);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) { if (Release != null) Release(); base.OnMouseUp(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(BackColor);
+            Glass.Back(g, this);
             Ui.Smooth(g);
             using (SolidBrush dim = new SolidBrush(Ui.Dim))
             using (StringFormat centre = new StringFormat())
             {
                 centre.Alignment = StringAlignment.Center;
                 g.DrawString("Preview", HeadFont, dim, Box.X - 2 * u, Box.Y - 30 * u);
-                g.DrawString(Caption, CapFont, dim, new RectangleF(Box.X, Box.Bottom + 14 * u, Box.Width, 60 * u), centre);
+                g.DrawString(Caption, CapFont, dim, new RectangleF(Box.X - 8 * u, Box.Bottom + 14 * u, Box.Width + 16 * u, 76 * u), centre);
             }
             RectangleF box = Box;
-            using (GraphicsPath clip = Ui.Round(box, 16 * u))
+            using (GraphicsPath clip = Ui.Round(box, 22 * u))
             {
                 GraphicsState st = g.Save();
                 g.SetClip(clip, CombineMode.Intersect);
@@ -500,9 +634,10 @@ namespace RadialBar
                         g.DrawImage(Frame, dest, new RectangleF(0, 0, Frame.Width, Frame.Height), GraphicsUnit.Pixel, ia);
                     }
                 }
+                if (Over != null) Over(g, Box.X + Box.Width / 2f, Box.Y + Box.Height / 2f, Zoom);
                 g.Restore(st);
-                using (Pen edge = new Pen(Color.FromArgb(60, 60, 66), Math.Max(1f, u))) g.DrawPath(edge, clip);
             }
+            Ui.Rim(g, box, 22 * u, Math.Max(1f, 1.3f * u));
         }
     }
 
@@ -520,17 +655,18 @@ namespace RadialBar
         readonly MenuEditor editor;
         List<Item> seenAppItems;    // the app's own list of items when it was last looked at
         int wantI = -1, wantJ = -1, wantOutsBefore; bool wantOutputs;   // where the Menu page wants the preview to rest
+        int dragKind, dragFirst, dragCount; float dragAngle, dragStart;   // a drag on the preview: 1 and 2 the dots, 3 the group, 4 an item on the ring
         readonly List<Action> refreshers = new List<Action>();   // each puts one control back in line with w
         readonly System.Windows.Forms.Timer saveTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer glassTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer animTimer = new System.Windows.Forms.Timer();
         readonly Stopwatch clock = Stopwatch.StartNew();
         const string Hint = "Move the pointer over it to try it.\nClick it for a different background.";
-        const string EditHint = "The preview rests on what you are editing.\nChanges are saved as you make them.";
+        const string EditHint = "Click a pill to edit it.\nDrag its dots to resize it. Drag the pill to turn its group.\nPress + to add one. Drag ring items to reorder them.";
         const int MenuPage = 3;
         public static float ForceScale;   // only for drawing the window to a picture at a chosen scale
         public static int ShotItem = -1, ShotOption = -1;   // and which item the Menu page has picked in that picture
-        internal string EditTest() { return editor.SelfTest(); }
+
 
         // the preview
         GlassSession gs;
@@ -577,6 +713,7 @@ namespace RadialBar
             if (Native.GetMonitorInfo(mon, ref mi))
                 Location = new Point(mi.rcWork.L + Math.Max(0, (mi.rcWork.R - mi.rcWork.L - Width) / 2), mi.rcWork.T + Math.Max(0, (mi.rcWork.B - mi.rcWork.T - Height) / 2));
 
+            Glass.Capture(Screen.FromPoint(Cursor.Position).Bounds, app != null);
             nav = new Nav(u, nFont, nameFont);
             nav.Items = new string[] { "Look", "Feel", "Buttons", "Menu", "Apps" };
             nav.SetBounds(0, 0, navW, height);
@@ -609,15 +746,24 @@ namespace RadialBar
             stage.Pointer += delegate(float dx, float dy, bool inside)
             {
                 pointerX = dx / Math.Max(0.1f, stage.Zoom); pointerY = dy / Math.Max(0.1f, stage.Zoom); pointerIn = inside;
+                if (nav.Index == MenuPage && inside) PreviewDrag(pointerX, pointerY);
                 quiet = 0; animTimer.Start();
             };
-            stage.Clicked += delegate { backKind = (backKind + 1) % 3; MakeBackdrop(); RebuildGlass(); };
+            stage.Press += delegate(float dx, float dy)
+            {
+                if (nav.Index == MenuPage) PreviewPress(dx / Math.Max(0.1f, stage.Zoom), dy / Math.Max(0.1f, stage.Zoom));
+                else { backKind = (backKind + 1) % 3; MakeBackdrop(); RebuildGlass(); }
+            };
+            stage.Twice += delegate { if (nav.Index == MenuPage) editor.FocusName(); };
+            stage.Release += delegate { PreviewRelease(); };
+            stage.Over = DrawMarks;
             Controls.Add(stage);
 
             saveTimer.Interval = 400; saveTimer.Tick += delegate { Save(); };
             glassTimer.Interval = 30; glassTimer.Tick += delegate { RebuildGlass(); };
             animTimer.Interval = 15; animTimer.Tick += delegate { Advance(-1f); };
 
+            Glass.Dress(this, Shade);
             ShowPage();
             if (w.UsesVolume) AudioSwitch.RefreshVolume();
             if (w.UsesMedia) Media.Refresh();
@@ -625,6 +771,24 @@ namespace RadialBar
             frameG = Graphics.FromImage(frame);
             MakeBackdrop();
             RebuildGlass();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e) { Glass.Back(e.Graphics, this); }
+
+        // The two side columns sit a little deeper in the glass than the page between them.
+        void Shade(Graphics g, Size cs)
+        {
+            if (stage == null) return;
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(64, 0, 0, 0)))
+            {
+                g.FillRectangle(b, 0, 0, nav.Width, cs.Height);
+                g.FillRectangle(b, stage.Left, 0, cs.Width - stage.Left, cs.Height);
+            }
+            using (Pen p = new Pen(Color.FromArgb(24, 255, 255, 255), 1f))
+            {
+                g.DrawLine(p, nav.Width - 1, 0, nav.Width - 1, cs.Height);
+                g.DrawLine(p, stage.Left, 0, stage.Left, cs.Height);
+            }
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -855,6 +1019,216 @@ namespace RadialBar
             return p;
         }
 
+        // ------------------------------------------------------------ editing on the preview itself
+        static int Outs(Item it) { int n = 0; foreach (Item o in it.Outer) if (o.OutputId != null) n++; return n; }
+        static float Deg(float dx, float dy) { return (float)(Math.Atan2(dy, dx) * 180 / Math.PI); }
+        float MidOuter { get { return (Renderer.RO0 + Renderer.RO1) / 2 * ps; } }
+
+        // The outer option being edited, as the angles of its two sides. The sound outputs count as one.
+        bool SelSpan(out float a0, out float a1, out int first, out int count)
+        {
+            a0 = 0; a1 = 0; first = -1; count = 0;
+            int i = restHover, j = restSub;
+            if (nav.Index != MenuPage || i < 0 || i >= w.Items.Count || j < 0 || j >= w.Items[i].Outer.Count) return false;
+            List<Item> o = w.Items[i].Outer;
+            first = j; count = 1;
+            if (o[j].OutputId != null)
+            {
+                while (first > 0 && o[first - 1].OutputId != null) first--;
+                count = 0;
+                while (first + count < o.Count && o[first + count].OutputId != null) count++;
+            }
+            float skip;
+            Renderer.Span(w, i, first, out a0, out skip);
+            Renderer.Span(w, i, first + count - 1, out skip, out a1);
+            return true;
+        }
+
+        // Where the + sits: just past the end of the open group, or where a first option would go.
+        bool PlusSpot(out float ang)
+        {
+            ang = 0;
+            int i = restHover, n = w.Items.Count;
+            if (nav.Index != MenuPage || i < 0 || i >= n || !editor.CanAddOption()) return false;
+            Item it = w.Items[i];
+            if (it.Outer.Count == 0) { ang = -90 + i * 360f / n + it.Shift; return true; }
+            float a0, a1;
+            Renderer.Span(w, i, it.Outer.Count - 1, out a0, out a1);
+            ang = a1 + 11f;
+            return true;
+        }
+
+        bool Near(float dx, float dy, float ang, float tol)
+        {
+            double a = ang * Math.PI / 180;
+            float x = (float)Math.Cos(a) * MidOuter - dx, y = (float)Math.Sin(a) * MidOuter - dy;
+            return x * x + y * y <= tol * tol;
+        }
+
+        void DrawMarks(Graphics g, float cx, float cy, float z)
+        {
+            if (nav.Index != MenuPage || gs == null) return;
+            float r = MidOuter * z, a0, a1, pa;
+            int first, count;
+            if (SelSpan(out a0, out a1, out first, out count))
+                foreach (float a in new float[] { a0, a1 })
+                {
+                    float x = cx + (float)Math.Cos(a * Math.PI / 180) * r, y = cy + (float)Math.Sin(a * Math.PI / 180) * r, k = 6.5f * u;
+                    using (SolidBrush shade = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillEllipse(shade, x - k - u, y - k, 2 * k + 2 * u, 2 * k + 2.5f * u);
+                    using (SolidBrush dot = new SolidBrush(Color.White)) g.FillEllipse(dot, x - k, y - k, 2 * k, 2 * k);
+                    using (SolidBrush mid = new SolidBrush(Ui.Accent)) g.FillEllipse(mid, x - 2.6f * u, y - 2.6f * u, 5.2f * u, 5.2f * u);
+                }
+            if (PlusSpot(out pa))
+            {
+                float x = cx + (float)Math.Cos(pa * Math.PI / 180) * r, y = cy + (float)Math.Sin(pa * Math.PI / 180) * r, k = 11 * u, arm = 4.6f * u;
+                using (SolidBrush fill = new SolidBrush(Color.FromArgb(120, 20, 22, 28))) g.FillEllipse(fill, x - k, y - k, 2 * k, 2 * k);
+                using (Pen ring = new Pen(Color.FromArgb(230, 255, 255, 255), 1.4f * u))
+                {
+                    g.DrawEllipse(ring, x - k, y - k, 2 * k, 2 * k);
+                    ring.Width = 1.8f * u; ring.StartCap = LineCap.Round; ring.EndCap = LineCap.Round;
+                    g.DrawLine(ring, x - arm, y, x + arm, y); g.DrawLine(ring, x, y - arm, x, y + arm);
+                }
+            }
+        }
+
+        // A press on the preview, measured from its middle in the preview's own pixels.
+        internal void PreviewPress(float dx, float dy)
+        {
+            int n = w.Items.Count;
+            float ang = Deg(dx, dy), dist = (float)Math.Sqrt(dx * dx + dy * dy), tol = 13 * u / Math.Max(0.1f, stage.Zoom);
+            float pa, a0, a1;
+            int first, count;
+            if (PlusSpot(out pa) && Near(dx, dy, pa, tol)) { editor.AddOption(); editor.FocusName(); return; }
+            if (SelSpan(out a0, out a1, out first, out count))
+            {
+                int side = Near(dx, dy, a1, tol) ? 2 : Near(dx, dy, a0, tol) ? 1 : 0;
+                if (side != 0)
+                {
+                    dragKind = side; dragAngle = ang; dragStart = w.Items[restHover].Outer[first].Weight; dragFirst = first; dragCount = count;
+                    stage.Dragging = true;
+                    return;
+                }
+            }
+            if (n == 0 || dist < Renderer.R0 * ps) return;
+            if (dist > (Renderer.RI1 + 4) * ps)
+            {
+                // Out here only the group that is open can be picked: the others are not on show.
+                int i = restHover;
+                if (i < 0 || i >= n || w.Items[i].Outer.Count == 0) return;
+                Item it = w.Items[i];
+                if (Math.Abs(Renderer.Norm(ang - (-90 + i * 360f / n) - it.Shift)) > Renderer.Fan(w, i) / 2) return;
+                int h = i, s = -1;
+                Renderer.Hit(w, ps, dx, dy, ref h, ref s);
+                if (h != i || s < 0) return;
+                editor.PickShown(i, s, Outs(it));
+                dragKind = 3; dragAngle = ang; dragStart = it.Shift;
+            }
+            else
+            {
+                int h = -1, s = -1;
+                Renderer.Hit(w, ps, dx, dy, ref h, ref s);
+                if (h < 0) return;
+                editor.Select(h, -1);
+                dragKind = 4;
+            }
+            stage.Dragging = true;
+        }
+
+        internal void PreviewDrag(float dx, float dy)
+        {
+            int i = restHover, n = w.Items.Count;
+            float ang = Deg(dx, dy), dist = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (dragKind == 0)
+            {
+                float tol = 13 * u / Math.Max(0.1f, stage.Zoom), pa, a0, a1;
+                int first, count;
+                bool dot = SelSpan(out a0, out a1, out first, out count) && (Near(dx, dy, a0, tol) || Near(dx, dy, a1, tol));
+                Cursor want = dot ? Cursors.SizeAll : PlusSpot(out pa) && Near(dx, dy, pa, tol) ? Cursors.Hand : Cursors.Default;
+                if (stage.Cursor != want) stage.Cursor = want;
+                return;
+            }
+            if (i < 0 || i >= n) return;
+            float turned = Renderer.Norm(ang - dragAngle);
+            if (dragKind <= 2)
+            {
+                // The group stays centred on its item, so a side moves half as far as the option grows.
+                List<Item> o = w.Items[i].Outer;
+                if (dragFirst < 0 || dragFirst + dragCount > o.Count) return;
+                double v = dragStart + (dragKind == 2 ? turned : -turned) / (Renderer.MINSUB / 2 * dragCount);
+                v = Math.Round(Math.Max(0.6, Math.Min(3.0, v)) / 0.05) * 0.05;
+                if (Math.Abs(v - o[dragFirst].Weight) < 0.001) return;
+                for (int k = 0; k < dragCount; k++) o[dragFirst + k].Weight = (float)v;
+                editor.SetSize(v);
+                RebuildGlass();
+            }
+            else if (dragKind == 3)
+            {
+                float sh = (float)Math.Round(Math.Max(-90, Math.Min(90, dragStart + turned)));
+                if (Math.Abs(sh) < 3) sh = 0;   // it settles back in the middle when it is nearly there
+                if (sh == w.Items[i].Shift) return;
+                w.Items[i].Shift = sh;
+                editor.SetShift(sh);
+                RebuildGlass();
+            }
+            else if (dist >= Renderer.R0 * ps && dist <= (Renderer.RI1 + 4) * ps)
+            {
+                int h = -1, s = -1;
+                Renderer.Hit(w, ps, dx, dy, ref h, ref s);
+                if (h >= 0 && h != i) { editor.MoveItemTo(h); editor.Flush(); }
+            }
+        }
+
+        internal void PreviewRelease()
+        {
+            if (dragKind == 0) return;
+            dragKind = 0; stage.Dragging = false;
+            editor.Flush();
+        }
+
+        // A run-through of the editor and of editing on the preview, with no window on screen.
+        internal string EditTest()
+        {
+            nav.Index = MenuPage; ShowPage();
+            string log = editor.SelfTest();
+            int i = -1;
+            for (int k = 0; k < w.Items.Count && i < 0; k++) if (w.Items[k].Outer.Count >= 2) i = k;
+            if (i >= 0)
+            {
+                float rr = MidOuter, a0, a1; int first, count;
+                Func<float, float> cx = delegate(float a) { return (float)Math.Cos(a * Math.PI / 180) * rr; };
+                Func<float, float> cy = delegate(float a) { return (float)Math.Sin(a * Math.PI / 180) * rr; };
+                editor.Select(i, 0);
+                if (SelSpan(out a0, out a1, out first, out count))
+                {
+                    float before = w.Items[i].Outer[first].Weight;
+                    PreviewPress(cx(a1), cy(a1)); PreviewDrag(cx(a1 + 10), cy(a1 + 10)); PreviewRelease();
+                    log += "preview: dragged the far dot of " + w.Items[i].Outer[first].Label + " 10 degrees: size " + before + " -> " + w.Items[i].Outer[first].Weight + "\r\n";
+                    SelSpan(out a0, out a1, out first, out count);
+                    float mid = (a0 + a1) / 2;
+                    PreviewPress(cx(mid), cy(mid)); PreviewDrag(cx(mid + 20), cy(mid + 20)); PreviewRelease();
+                    log += "preview: slid the group of " + w.Items[i].Label + " 20 degrees: shift " + w.Items[i].Shift + "\r\n";
+                    Renderer.Span(w, i, 1, out a0, out a1);
+                    PreviewPress(cx((a0 + a1) / 2), cy((a0 + a1) / 2)); PreviewRelease();
+                    log += "preview: clicked the second option: now editing option " + restSub + " of item " + restHover + "\r\n";
+                }
+                float ri = (Renderer.RI0 + Renderer.RI1) / 2 * ps, step = 360f / w.Items.Count;
+                string was = w.Items[0].Label;
+                PreviewPress(0, -ri);
+                PreviewDrag((float)Math.Cos((-90 + step) * Math.PI / 180) * ri, (float)Math.Sin((-90 + step) * Math.PI / 180) * ri);
+                PreviewRelease();
+                log += "preview: dragged " + was + " one place round the ring: order now " + w.Items[0].Label + ", " + w.Items[1].Label + "\r\n";
+            }
+            editor.Flush();
+            Config c = Config.Load(menuPath);
+            foreach (Item it in c.Items)
+            {
+                log += it.Label + (it.Shift != 0 ? " (turned " + it.Shift + ")" : "") + ":";
+                foreach (Item o in it.Outer) log += " [" + o.Label + " " + o.Weight + "]";
+                log += "\r\n";
+            }
+            return log;
+        }
+
         // ------------------------------------------------------------ changes
         void Touch(bool glass)
         {
@@ -928,7 +1302,7 @@ namespace RadialBar
             if (dt < 0) dt = Math.Min(0.05f, (float)((now - lastTick) / (double)Stopwatch.Frequency));
             lastTick = now;
             float dx = restX, dy = restY;
-            if (pointerIn) { dx = pointerX; dy = pointerY; Renderer.Hit(w, ps, dx, dy, ref hover, ref sub); }
+            if (pointerIn && nav.Index != MenuPage) { dx = pointerX; dy = pointerY; Renderer.Hit(w, ps, dx, dy, ref hover, ref sub); }   // on the Menu page it stays on what is being edited
             else { hover = restHover; sub = restSub; }
             anim.PointerDX = dx; anim.PointerDY = dy; anim.S = ps;
             anim.Vol = AudioSwitch.Level >= 0 ? AudioSwitch.Level : 0.45f;
