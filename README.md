@@ -104,3 +104,8 @@ Run `build.cmd`, then `install.cmd` to put the new build in place. `build.cmd` u
 - RadialBar watches the mouse with a low-level mouse hook, which is how it sees the button before other apps do. Some games with anti-cheat dislike programs that do this; add those games under **Apps** in Settings, or exit RadialBar while you play.
 - Switching sound output uses a Windows interface that Microsoft does not document. It has worked since Windows 7, but a future Windows update could break it.
 - RadialBar makes no network connections and collects nothing.
+- The program is not code-signed, so Windows SmartScreen may warn the first time you run it. Choose **More info**, then **Run anyway**, or build it yourself from the source.
+
+## Licence
+
+MIT. See `LICENSE`.
