@@ -432,6 +432,7 @@ namespace RadialBar
     sealed class PushButton : Piece
     {
         public event EventHandler Pressed;
+        public bool Primary;   // the one button that does the main thing: filled with the accent colour
         readonly Font font;
         bool down;
 
@@ -455,10 +456,16 @@ namespace RadialBar
             Ui.Smooth(g);
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             float cap = r.Height / 2;
-            Ui.Fill(g, r, cap, down ? Ui.Sunk : hot ? Ui.RaisedHot : Ui.Raised);
+            if (Primary)
+            {
+                Color a = Ui.Accent;
+                Ui.Fill(g, r, cap, down ? Color.FromArgb(a.R * 3 / 4, a.G * 3 / 4, a.B * 3 / 4) : a);
+                if (hot && !down) Ui.Fill(g, r, cap, Color.FromArgb(34, 255, 255, 255));
+            }
+            else Ui.Fill(g, r, cap, down ? Ui.Sunk : hot ? Ui.RaisedHot : Ui.Raised);
             Ui.Rim(g, r, cap, Math.Max(1f, 1.1f * u));
             using (StringFormat fmt = new StringFormat())
-            using (SolidBrush b = new SolidBrush(Ui.Text))
+            using (SolidBrush b = new SolidBrush(Primary ? Color.FromArgb(12, 14, 20) : Ui.Text))
             {
                 fmt.Alignment = StringAlignment.Center; fmt.LineAlignment = StringAlignment.Center; fmt.FormatFlags = StringFormatFlags.NoWrap;
                 g.DrawString(Text, font, b, r, fmt);

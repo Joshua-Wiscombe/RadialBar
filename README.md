@@ -172,6 +172,7 @@ Extras for any item:
 | `"volume": true` | On an outer option: a volume slider. |
 | `"outputs": true` | On an outer option: becomes one option for each connected sound output, with the one in use marked. |
 | `"nowPlaying": true` | Shows what is playing. On a main item it shows Play or Pause. |
+| `"download": true` | Opens the video downloader window. |
 | `"size": 2` | Makes an outer option twice as wide as its neighbours. |
 | `"shift": 20` | On a ring item: turns its outer options that many degrees round the ring (from -90 to 90). |
 
@@ -181,10 +182,14 @@ An item that switches sound output shows the name of the output in use. An item 
 
 ### Extras
 
-`download-video.cmd` is an optional helper: copy a video link, run it, and it saves the video to `Videos\RadialBar` using [yt-dlp](https://github.com/yt-dlp/yt-dlp), which you install separately (`winget install yt-dlp.yt-dlp`). It handles YouTube, Instagram, Facebook, TikTok, X and many more. `install.cmd` copies it next to RadialBar, so a menu item can point at it:
+<img src="docs/download.png" width="500" alt="The download window: a link box, a choice of Best, 1080p, 720p or Sound only, and a progress bar with the size, speed and time left.">
+
+**Download a video.** Add an item with `"download": true`, copy a video's link, and pick the item. A small glass window opens, takes the link from the clipboard and starts straight away, showing the title, how far along it is and how long is left. Choose **Best**, **1080p**, **720p** or **Sound only**; 1080p and 720p are saved as H.264 MP4, which video editors open without trouble. Videos go to `Videos\RadialBar`.
+
+It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) out of sight, so it handles YouTube, Instagram, Facebook, TikTok, X, Reddit and many more. If yt-dlp is not on the PC the window offers to install it with winget, and if a site stops working it can update it. [ffmpeg](https://ffmpeg.org) is needed for the best quality and for MP3 sound (`winget install Gyan.FFmpeg`).
 
 ```json
-{ "label": "Video link", "open": "%LOCALAPPDATA%\\Programs\\RadialBar\\download-video.cmd", "glyph": "video" }
+{ "label": "Video link", "download": true, "glyph": "video" }
 ```
 
 Only download what you have the right to.
@@ -199,6 +204,7 @@ Run `build.cmd`, then `install.cmd` to put the new build in place. `build.cmd` u
 | `Settings.cs` | The settings window |
 | `Finder.cs` | The Find apps window and the app scan |
 | `Editor.cs` | The Menu page of the settings window |
+| `Downloader.cs` | The video downloader window |
 
 ## Good to know
 

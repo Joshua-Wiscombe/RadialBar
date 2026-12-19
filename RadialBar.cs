@@ -464,6 +464,8 @@ namespace RadialBar
 
         static void AddSteps(List<Step> list, Dictionary<string, object> d)
         {
+            // The video downloader is built in now. A menu that still points at the old helper script gets the window too.
+            if (d.ContainsKey("download") || S(d, "open").EndsWith("download-video.cmd", StringComparison.OrdinalIgnoreCase)) { list.Add(new Step { Kind = "download" }); return; }
             if (d.ContainsKey("open")) list.Add(new Step { Kind = "open", Target = S(d, "open"), Args = S(d, "args"), ForceNew = B(d, "new") });
             if (d.ContainsKey("keys")) list.Add(new Step { Kind = "keys", Value = S(d, "keys") });
             if (d.ContainsKey("text")) list.Add(new Step { Kind = "text", Value = S(d, "text") });
@@ -500,7 +502,7 @@ namespace RadialBar
                 if (it.Icon == null) it.Glyph = Glyphs.Resolve("window");
                 else it.Plate = Icons.IsDark(it.Icon);
             }
-            else it.Glyph = Glyphs.Resolve(first.Kind == "audio" ? "volume" : "keyboard");
+            else it.Glyph = Glyphs.Resolve(first.Kind == "audio" ? "volume" : first.Kind == "download" ? "download" : "keyboard");
         }
     }
 
@@ -2714,6 +2716,7 @@ namespace RadialBar
             if (st.Kind == "keys") { SendKeys(st.Value); return; }
             if (st.Kind == "text") { TypeText(st.Value); return; }
             if (st.Kind == "screenshot") { Shot.Run(st.Value); return; }
+            if (st.Kind == "download") { App.OpenDownloader(); return; }
             if (st.Kind == "audio")
             {
                 string name = AudioSwitch.Switch((st.Value ?? "").Split('|'));
@@ -2879,6 +2882,13 @@ namespace RadialBar
             catch { }
             tray.Visible = false;
             base.ExitThreadCore();
+        }
+
+        // Opens the video downloader window. Safe to call from any thread.
+        public static void OpenDownloader()
+        {
+            App a = instance; if (a == null) return;
+            try { a.win.BeginInvoke(new MethodInvoker(delegate { DownloadForm.Open(); })); } catch { }
         }
 
         public static void Notify(string msg)
@@ -3696,7 +3706,7 @@ namespace RadialBar
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             Application.EnableVisualStyles();
             string config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "menu.json");
-            string editTest = null, render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, iconsShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
+            string editTest = null, render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, iconsShot = null, downloadShot = null, downloadTest = null, testUrl = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--config" && i + 1 < args.Length) config = Path.GetFullPath(args[++i]);
@@ -3717,6 +3727,9 @@ namespace RadialBar
                 else if (args[i] == "--mark" && i + 1 < args.Length) markOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--finder-shot" && i + 1 < args.Length) finderShot = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--icons-shot" && i + 1 < args.Length) iconsShot = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--download-shot" && i + 1 < args.Length) downloadShot = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--download-test" && i + 1 < args.Length) downloadTest = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--url" && i + 1 < args.Length) testUrl = args[++i];
                 else if (args[i] == "--typed" && i + 1 < args.Length) typed = args[++i];
                 else if (args[i] == "--scan-test" && i + 1 < args.Length) scanOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--scan-dir" && i + 1 < args.Length) scanDir = args[++i];
@@ -3762,6 +3775,23 @@ namespace RadialBar
                     }
                     canvas.Save(markOut, ImageFormat.Png);
                 }
+                return;
+            }
+
+            if (downloadTest != null)
+            {
+                // Checks the downloader without a window and without downloading anything.
+                File.WriteAllText(downloadTest, Downloader.SelfTest(testUrl));
+                return;
+            }
+
+            if (downloadShot != null)
+            {
+                // Draws the download window to a picture, without ever showing it. --page picks what it is doing.
+                if (rs != 1f) SettingsForm.ForceScale = rs;
+                using (DownloadForm f = new DownloadForm(false))
+                using (Bitmap shot = f.Snapshot(page))
+                    shot.Save(downloadShot, ImageFormat.Png);
                 return;
             }
 

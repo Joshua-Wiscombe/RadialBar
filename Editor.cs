@@ -379,6 +379,7 @@ namespace RadialBar
             if (Flag(d, "nowPlaying")) return "play and pause, with the song name";
             if (d.ContainsKey("audio")) return "switching the sound output";
             if (d.ContainsKey("screenshot")) return "a screenshot";
+            if (d.ContainsKey("download")) return "the video downloader";
             int n = (d.ContainsKey("open") ? 1 : 0) + (d.ContainsKey("keys") ? 1 : 0) + (d.ContainsKey("text") ? 1 : 0);
             if (d.ContainsKey("steps") || d.ContainsKey("wait") || n > 1) return "several steps in a row";
             return null;

@@ -17,7 +17,6 @@ if errorlevel 1 (
   exit /b 1
 )
 if exist "%~dp0menu.json" if not exist "%DEST%\menu.json" copy "%~dp0menu.json" "%DEST%\" >nul
-if exist "%~dp0download-video.cmd" copy /y "%~dp0download-video.cmd" "%DEST%\" >nul
 if exist "%~dp0settings.json" if not exist "%DEST%\settings.json" copy "%~dp0settings.json" "%DEST%\" >nul
 powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'Programs\RadialBar'; $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'RadialBar.lnk')); $s.TargetPath = Join-Path $d 'RadialBar.exe'; $s.WorkingDirectory = $d; $s.Description = 'RadialBar'; $s.Save()"
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v RadialBar /t REG_SZ /d "\"%DEST%\RadialBar.exe\"" /f >nul
