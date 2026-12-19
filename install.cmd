@@ -8,7 +8,8 @@ if not exist "%~dp0RadialBar.exe" (
   echo RadialBar.exe is not next to this file. Run build.cmd first, or download it from the Releases page.
   exit /b 1
 )
-taskkill /im RadialBar.exe /f >nul 2>&1
+rem Stop a running copy, then give Windows a moment to let go of the file.
+taskkill /im RadialBar.exe /f >nul 2>&1 && ping -n 2 127.0.0.1 >nul
 if not exist "%DEST%" mkdir "%DEST%"
 copy /y "%~dp0RadialBar.exe" "%DEST%\" >nul
 if errorlevel 1 (
