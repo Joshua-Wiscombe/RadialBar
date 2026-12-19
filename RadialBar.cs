@@ -1017,7 +1017,7 @@ namespace RadialBar
         readonly string glyphTick = char.ConvertFromUtf32(0xE73E);
         Item OutputLook(Item it)
         {
-            if (it.OutputId != AudioSwitch.DefaultId) return it;
+            if (it.OutputId == null || it.OutputId != AudioSwitch.DefaultId) return it;
             live.Label = it.Label; live.Glyph = glyphTick; live.Icon = null; live.Plate = false;
             return live;
         }
@@ -3601,6 +3601,20 @@ namespace RadialBar
     static class Program
     {
         // Stand-ins for "whatever is on screen", used only when drawing the menu to a picture for checking.
+        // With --backdrop, pictures of the menu are drawn over that image instead of the stand-in backgrounds.
+        public static string BackdropPicture;
+        static Bitmap PictureBackdrop(string path, int size)
+        {
+            Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppRgb);
+            using (Image src = Image.FromFile(path))
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(src, 0, 0, size, size);
+            }
+            return b;
+        }
+
         static Bitmap FakeBackdrop(int kind, int size)
         {
             Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppRgb);
@@ -3679,6 +3693,7 @@ namespace RadialBar
                 if (args[i] == "--config" && i + 1 < args.Length) config = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--log" && i + 1 < args.Length) Logger.PathName = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--render" && i + 1 < args.Length) render = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--backdrop" && i + 1 < args.Length) Program.BackdropPicture = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--selftest" && i + 1 < args.Length) selfTestOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--audio-list" && i + 1 < args.Length) audioOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--hover" && i + 1 < args.Length) hover = int.Parse(args[++i]);
@@ -3809,7 +3824,7 @@ namespace RadialBar
                     {
                         for (int p = 0; p < 3; p++)
                         {
-                            using (Bitmap bg = FakeBackdrop(p, size))
+                            using (Bitmap bg = BackdropPicture != null ? PictureBackdrop(BackdropPicture, size) : FakeBackdrop(p, size))
                             using (GlassSession gs = new GlassSession(c, rs, bg))
                             using (Bitmap frame = new Bitmap(size, size, PixelFormat.Format32bppPArgb))
                             {

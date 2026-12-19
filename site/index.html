@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RadialBar: a glass radial launcher for Windows</title>
+<meta name="description" content="RadialBar is a free, open-source quick launcher for Windows 10 and 11. Hold the middle mouse button, move toward an item, let go. One small program, no network, MIT licence.">
+<meta name="theme-color" content="#0c0d11">
+<link rel="preload" href="assets/fonts/FunnelDisplay.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" type="image/png" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RadialBar: a glass radial launcher for Windows">
+<meta property="og:description" content="Hold the middle mouse button and a circular glass menu opens around the pointer. Free and open source, under 300 KB.">
+<meta property="og:image" content="https://radialbar.pages.dev/assets/og.jpg">
+<meta property="og:url" content="https://radialbar.pages.dev/">
+<meta property="og:image:alt" content="The RadialBar menu drawn as glass over a colourful backdrop, Browser selected with two outer options.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.className += ' js';</script>
+</head>
+<body>
+<a class="skip" href="#how">Skip the demo</a>
+
+<!-- Ring marks: one slice of an eight-slice ring, used as the section marker -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="seg" d="M5.53 1.02A7.4 7.4 0 0 1 10.47 1.02L9.13 4.8A3.4 3.4 0 0 0 6.87 4.8Z"/>
+    <g id="ring8">
+      <use href="#seg"/><use href="#seg" transform="rotate(45 8 8)"/><use href="#seg" transform="rotate(90 8 8)"/><use href="#seg" transform="rotate(135 8 8)"/>
+      <use href="#seg" transform="rotate(180 8 8)"/><use href="#seg" transform="rotate(225 8 8)"/><use href="#seg" transform="rotate(270 8 8)"/><use href="#seg" transform="rotate(315 8 8)"/>
+    </g>
+    <g id="g-ring">
+      <circle cx="160" cy="160" r="98" class="g-rim"/>
+      <path class="g-s" d="M126.38 70.08A96 96 0 0 1 193.62 70.08L173.31 124.41A38 38 0 0 0 146.69 124.41Z"/>
+      <path class="g-s" d="M199.81 72.64A96 96 0 0 1 247.36 120.19L194.58 144.24A38 38 0 0 0 175.76 125.42Z"/>
+      <path class="g-s" d="M249.92 126.38A96 96 0 0 1 249.92 193.62L195.59 173.31A38 38 0 0 0 195.59 146.69Z"/>
+      <path class="g-s" d="M247.36 199.81A96 96 0 0 1 199.81 247.36L175.76 194.58A38 38 0 0 0 194.58 175.76Z"/>
+      <path class="g-s" d="M193.62 249.92A96 96 0 0 1 126.38 249.92L146.69 195.59A38 38 0 0 0 173.31 195.59Z"/>
+      <path class="g-s" d="M120.19 247.36A96 96 0 0 1 72.64 199.81L125.42 175.76A38 38 0 0 0 144.24 194.58Z"/>
+      <path class="g-s" d="M70.08 193.62A96 96 0 0 1 70.08 126.38L124.41 146.69A38 38 0 0 0 124.41 173.31Z"/>
+      <path class="g-s" d="M72.64 120.19A96 96 0 0 1 120.19 72.64L144.24 125.42A38 38 0 0 0 125.42 144.24Z"/>
+      <circle cx="160" cy="160" r="30" class="g-hub"/>
+    </g>
+    <path id="cursor" d="M0 0V23l6-5.6 4.2 8.6 4-1.9-4.1-8.4H18Z"/>
+  </defs>
+</svg>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="RadialBar home"><img src="assets/icon-64.png" width="28" height="28" alt=""><span>RadialBar</span></a>
+  <nav aria-label="Main">
+    <a href="#features">Features</a>
+    <a href="#settings">Settings</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/Joshua-Wiscombe/RadialBar">GitHub</a>
+  </nav>
+  <a class="btn primary small" href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest">Download</a>
+</header>
+
+<main id="top">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-head">
+    <h1 id="hero-title">Hold the middle button.<br>Flick. Let go.</h1>
+    <div class="hero-side">
+      <p class="lead">RadialBar is a quick launcher for Windows 10 and 11. A ring of glass opens around your pointer; move toward an item and release to run it.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download for Windows</a>
+        <a class="btn" href="https://github.com/Joshua-Wiscombe/RadialBar">View on GitHub</a>
+      </div>
+      <p class="meta">Free and open source · MIT licence · under 300 KB</p>
+    </div>
+  </div>
+
+  <div class="demo">
+    <div id="stage" class="stage" aria-describedby="demo-help" aria-label="Interactive demo of the RadialBar menu">
+      <div class="desk" aria-hidden="true">
+        <div class="dw dw-code"><div class="dw-bar"><span>menu.json</span><em>&ndash;&ensp;&#9633;&ensp;&times;</em></div>
+<pre><span class="p">{</span>
+  <span class="k">&quot;items&quot;</span><span class="p">:</span><span class="p"> [</span>
+<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Browser&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;https://example.com&quot;</span><span class="p">,</span>
+      <span class="k">&quot;outer&quot;</span><span class="p">:</span><span class="p"> [</span>
+<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Mail&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;https://mail.example.com&quot;</span><span class="p"> },</span>
+<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Reopen tab&quot;</span><span class="p">, </span><span class="k">&quot;keys&quot;</span><span class="p">:</span> <span class="s">&quot;ctrl+shift+t&quot;</span><span class="p"> }</span>
+<span class="p">      ] },</span>
+<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Notes&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;notepad.exe&quot;</span><span class="p"> },</span>
+<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Sound&quot;</span><span class="p">, </span><span class="k">&quot;audio&quot;</span><span class="p">:</span> <span class="s">&quot;next&quot;</span><span class="p">,</span>
+      <span class="k">&quot;outer&quot;</span><span class="p">:</span><span class="p"> [</span>
+<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Volume&quot;</span><span class="p">, </span><span class="k">&quot;volume&quot;</span><span class="p">:</span> <span class="b">true</span><span class="p"> },</span>
+<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Mute&quot;</span><span class="p">, </span><span class="k">&quot;keys&quot;</span><span class="p">:</span> <span class="s">&quot;mute&quot;</span><span class="p"> }</span>
+<span class="p">      ] },</span>
+<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Downloads&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;%USERPROFILE%\\Downloads&quot;</span><span class="p"> },</span>
+<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Signature&quot;</span><span class="p">, </span><span class="k">&quot;steps&quot;</span><span class="p">: [ { </span><span class="k">&quot;text&quot;</span><span class="p">:</span> <span class="s">&quot;Kind regards,&quot;</span><span class="p"> } ] }</span>
+<span class="p">  ]</span>
+<span class="p">}</span></pre></div>
+        <div class="dw dw-note"><div class="dw-bar"><span>Thursday upload</span><em>&ndash;&ensp;&#9633;&ensp;&times;</em></div>
+          <div class="dw-doc">
+            <h4>Thursday upload</h4>
+            <ul><li class="done">Cut the intro down to twenty seconds</li><li class="done">Fix the audio drift after the second clip</li><li>Colour pass on the outdoor shots</li><li>Export three thumbnail options</li><li>Write the description and chapters</li></ul>
+            <p>Music is too loud under the voice from 4:10. Bring it down and check it on headphones and on the monitor speakers before exporting.</p>
+          </div>
+        </div>
+      </div>
+      <div id="menu" class="menu" aria-hidden="true"></div>
+      <p id="cap" class="cap" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="4.5"/><path class="wheel" d="M10 5.5v3"/></svg><span class="for-mouse">Press and hold anywhere here, move toward an item, let go</span><span class="for-touch">Touch and hold anywhere here, slide toward an item, lift</span></p>
+      <p id="out" class="out" role="status" aria-live="polite"></p>
+    </div>
+    <p id="demo-help" class="demo-help">This demo needs a mouse or a touch screen, and nothing really opens. Let go in the middle, or right-click, to cancel.</p>
+  </div>
+</section>
+
+<section id="how" class="how" aria-labelledby="how-title">
+  <div class="sec-head">
+    <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit"/></svg>How it works</p>
+    <h2 id="how-title">One gesture, no window to find</h2>
+    <p class="sec-lead">The ring opens around the pointer, wherever it is. Three moves, the same every time.</p>
+  </div>
+
+  <ol class="gesture">
+    <li>
+      <div class="g-box"><svg class="g-fig" viewBox="0 0 320 320" aria-hidden="true">
+        <g class="g-appear"><use href="#g-ring"/></g>
+        <circle cx="160" cy="160" r="4" class="g-bead"/>
+        <use href="#cursor" class="g-cur" transform="translate(163 163)"/>
+        <g class="g-mouse" transform="translate(252 226)"><rect x="0" y="0" width="38" height="56" rx="19"/><path d="M0 22h38M19 0v22"/><rect class="on" x="16" y="7" width="6" height="11" rx="3"/></g>
+      </svg></div>
+      <span class="g-num">01</span>
+      <h3>Hold</h3>
+      <p>Press and hold the middle mouse button, or a side button you choose. The menu opens around the pointer, wherever it is.</p>
+    </li>
+    <li>
+      <div class="g-box"><svg class="g-fig" viewBox="0 0 320 320" aria-hidden="true">
+        <use href="#g-ring"/>
+        <path class="g-sel" d="M126.38 70.08A96 96 0 0 1 193.62 70.08L173.31 124.41A38 38 0 0 0 146.69 124.41Z" transform="translate(0 -4)"/>
+        <path class="g-out" d="M80.48 37.55A146 146 0 0 1 156.18 14.05L157.33 58.03A102 102 0 0 0 104.45 74.46Z"/>
+        <path class="g-out" d="M163.82 14.05A146 146 0 0 1 239.52 37.55L215.55 74.46A102 102 0 0 0 162.67 58.03Z"/>
+        <path class="g-trail" d="M160 156V80"/>
+        <circle cx="160" cy="154" r="4" class="g-bead"/>
+        <use href="#cursor" class="g-cur" transform="translate(160 76)"/>
+      </svg></div>
+      <span class="g-num">02</span>
+      <h3>Move</h3>
+      <p>Move toward an item. Keep going outward in the same direction and more options for that item fan out as a second ring.</p>
+    </li>
+    <li>
+      <div class="g-box"><svg class="g-fig" viewBox="0 0 320 320" aria-hidden="true">
+        <g class="g-fade"><use href="#g-ring"/></g>
+        <path class="g-sel strong" d="M126.38 70.08A96 96 0 0 1 193.62 70.08L173.31 124.41A38 38 0 0 0 146.69 124.41Z" transform="translate(0 -4)"/>
+        <use href="#cursor" class="g-cur" transform="translate(160 76)"/>
+        <g class="g-pill"><rect x="88" y="272" width="144" height="32" rx="16"/><text x="160" y="293" text-anchor="middle">Opened Browser</text></g>
+      </svg></div>
+      <span class="g-num">03</span>
+      <h3>Let go</h3>
+      <p>Release to run the item. Let go in the middle, or right-click, to cancel. A quick click still works as a normal click.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="features" class="features" aria-labelledby="features-title">
+  <div class="sec-head">
+    <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(45 8 8)"/></svg>What it runs</p>
+    <h2 id="features-title">What an item can do</h2>
+    <p class="sec-lead">Each slice runs one thing. Most have a second ring for the related actions.</p>
+  </div>
+
+  <div class="cards">
+    <article class="card wide split">
+      <div class="body">
+        <p class="tag"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit"/></svg>Browser</p>
+        <h3>Open things and automate</h3>
+        <ul class="ticks">
+          <li>Open apps, folders, files and web pages</li>
+          <li>Press key combinations</li>
+          <li>Type text</li>
+          <li>Run macros: several steps, in order</li>
+        </ul>
+        <p class="muted">Items live in a small JSON file, so the menu is yours to rearrange.</p>
+      </div>
+      <div class="code-win">
+        <div class="win-bar"><span>menu.json</span></div>
+<pre class="code" aria-label="Example menu item in JSON"><code><span class="p">{</span> <span class="k">"label"</span><span class="p">:</span> <span class="s">"Browser"</span><span class="p">,</span> <span class="k">"open"</span><span class="p">:</span> <span class="s">"https://example.com"</span><span class="p">,</span>
+  <span class="k">"outer"</span><span class="p">:</span> <span class="p">[</span> <span class="p">{</span> <span class="k">"label"</span><span class="p">:</span> <span class="s">"Reopen tab"</span><span class="p">,</span> <span class="k">"keys"</span><span class="p">:</span> <span class="s">"ctrl+shift+t"</span> <span class="p">}</span> <span class="p">]</span> <span class="p">}</span></code></pre>
+        <p class="keys"><span>Reopen tab presses</span> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></p>
+      </div>
+    </article>
+
+    <article class="card span-7">
+      <div class="pic"><img src="assets/menu-volume.webp" width="1600" height="1000" alt="The menu over a desktop with Sound selected. The outer ring shows a volume slider at 45 percent and a Mute item." loading="lazy"></div>
+      <div class="body">
+        <p class="tag"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(90 8 8)"/></svg>Sound</p>
+        <h3>Sound, without the tray</h3>
+        <ul class="ticks">
+          <li>Switch the sound output device</li>
+          <li>Change the volume with a slider you slide along, with the percentage shown</li>
+          <li>Mute and unmute</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="card span-5">
+      <div class="pic"><img src="assets/menu-playing.webp" width="1600" height="1000" alt="The menu over a desktop with Pause selected, and Previous and Next fanned out as outer options." loading="lazy"></div>
+      <div class="body">
+        <p class="tag"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(225 8 8)"/></svg>Pause</p>
+        <h3>What is playing</h3>
+        <ul class="ticks">
+          <li>Play and pause from the ring</li>
+          <li>Next and previous in the outer options</li>
+        </ul>
+        <p class="muted">The item shows the current state, so you know what pressing it will do.</p>
+      </div>
+    </article>
+
+    <article class="card span-5">
+      <div class="pic"><img src="assets/menu-screenshot.webp" width="1600" height="1000" alt="The menu over a desktop with Screenshot selected and three outer options: Circle, Area and Draw." loading="lazy"></div>
+      <div class="body">
+        <p class="tag"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(180 8 8)"/></svg>Screenshot</p>
+        <h3>Screenshots with its own tool</h3>
+        <ul class="ticks">
+          <li>Full screen, an area, a circle, or a freehand shape</li>
+          <li>Copied to the clipboard</li>
+          <li>Saved to Pictures\Screenshots</li>
+        </ul>
+      </div>
+    </article>
+
+    <article class="card span-7">
+      <div class="pic"><img src="assets/glass-detail.webp" width="1280" height="960" alt="A close look at the glass: the Mail and Reopen tab options and the top of the ring, blurring and bending the windows behind them." loading="lazy" style="object-position:50% 30%"></div>
+      <div class="body">
+        <p class="tag"><svg class="mark all" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/></svg>Every slice</p>
+        <h3>Drawn as liquid glass</h3>
+        <p class="muted">The menu is glass over whatever is on screen: blurred, bent at the edges. The selected piece bulges slightly toward the pointer and settles with a small wobble. There are sound effects too, and you can turn them off.</p>
+      </div>
+    </article>
+
+    <article class="card wide split finder">
+      <div class="body">
+        <p class="tag"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/></svg>Find apps</p>
+        <h3>Finds your apps for you</h3>
+        <p class="muted">Press Scan and RadialBar lists what is in your Start menu, your Store apps, and any drives you tick. Tick the ones you want and they go on the ring. Nothing is looked at until you press Scan, and nothing leaves your PC.</p>
+      </div>
+      <div class="win" role="img" aria-label="Sketch of the Find apps window: Start menu and Store apps and the D: drive ticked, a Scan button, and a list of found apps with two of them ticked, ready to add to the ring.">
+        <div class="win-bar"><span>Find apps</span><i class="x" aria-hidden="true"></i></div>
+        <div class="win-body" aria-hidden="true">
+          <p class="w-lead">Tick where to look, then press Scan. It reads program names and icons only, and nothing leaves this PC.</p>
+          <div class="w-where">
+            <span class="w-tick on">Start menu and Store apps</span>
+            <span class="w-tick">C: drive</span>
+            <span class="w-tick on">D: drive</span>
+            <span class="w-btn">Scan</span>
+          </div>
+          <div class="w-search">Search what was found</div>
+          <ul class="w-list">
+            <li class="on"><b>B</b><span>Blender<small>Start menu</small></span></li>
+            <li><b>C</b><span>Calculator<small>Store app</small></span></li>
+            <li class="on"><b>A</b><span>Audacity<small>D:\Tools\Audacity\Audacity.exe</small></span></li>
+            <li><b>O</b><span>OBS Studio<small>Start menu</small></span></li>
+          </ul>
+          <div class="w-foot"><span class="w-drop">Put on the ring (8 of 12 used) ▾</span><span class="w-btn primary">Add</span></div>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="settings" class="settings" aria-labelledby="settings-title">
+  <div class="sec-head">
+    <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(90 8 8)"/></svg>Settings</p>
+    <h2 id="settings-title">Set it up to feel right</h2>
+    <p class="sec-lead">A settings window with a live preview. Move a slider and the menu beside it changes.</p>
+  </div>
+
+  <div class="shots">
+    <div class="seg-ctl" role="tablist" aria-label="Settings page shown">
+      <button type="button" role="tab" id="tab-look" aria-controls="shot-look" aria-selected="true">Look</button>
+      <button type="button" role="tab" id="tab-buttons" aria-controls="shot-buttons" aria-selected="false" tabindex="-1">Buttons</button>
+    </div>
+    <figure id="shot-look" class="shot" role="tabpanel" aria-labelledby="tab-look">
+      <img src="assets/settings-look.webp" width="1400" height="875" alt="The RadialBar settings window, dark, on the Look page: sliders for size, blur, tint, edge bend, light and opacity, with a live menu preview on the right." loading="lazy">
+    </figure>
+    <figure id="shot-buttons" class="shot" role="tabpanel" aria-labelledby="tab-buttons">
+      <img src="assets/settings-buttons.webp" width="1400" height="875" alt="The RadialBar settings window on the Buttons page." loading="lazy">
+    </figure>
+  </div>
+
+  <div class="settings-cols">
+    <div>
+      <h3>Look</h3>
+      <p>Size, blur, tint, edge bend, light and opacity. How much the glass reacts to the pointer.</p>
+    </div>
+    <div>
+      <h3>Feel</h3>
+      <p>Animation speed, hold delay and sounds.</p>
+    </div>
+    <div>
+      <h3>Buttons</h3>
+      <p>Which mouse button opens it: middle, back or forward. Which button, and how many quick clicks, turn it on and off.</p>
+    </div>
+    <div>
+      <h3>Apps</h3>
+      <p>A list of apps where it stays off, such as games or 3D software. Triple-click to switch it on there for a few seconds. Start with Windows.</p>
+    </div>
+  </div>
+</section>
+
+<section class="facts" aria-labelledby="facts-title">
+  <div class="facts-in">
+    <div class="sec-head">
+      <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(135 8 8)"/></svg>Under the hood</p>
+      <h2 id="facts-title">Small, private, open</h2>
+      <p class="sec-lead">What it is, and what it does not do.</p>
+    </div>
+    <dl class="spec">
+      <div class="big">
+        <dt>One file</dt>
+        <dd class="fig">&lt;300<span> KB</span></dd>
+        <dd>A single program of under 300 KB. No installer framework.</dd>
+      </div>
+      <div>
+        <dt>Offline</dt>
+        <dd class="fig">0</dd>
+        <dd>It makes no network connections and collects nothing.</dd>
+      </div>
+      <div>
+        <dt>Already on your PC</dt>
+        <dd class="fig">.NET</dd>
+        <dd>It uses the .NET Framework that comes with Windows.</dd>
+      </div>
+      <div>
+        <dt>Quiet when idle</dt>
+        <dd class="fig">Idle</dd>
+        <dd>While idle it hands its memory back to Windows.</dd>
+      </div>
+      <div>
+        <dt>MIT licence</dt>
+        <dd class="fig">MIT</dd>
+        <dd>Free to use and change. <a href="https://github.com/Joshua-Wiscombe/RadialBar">Read the source on GitHub</a></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section id="install" class="install" aria-labelledby="install-title">
+  <div class="sec-head">
+    <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(180 8 8)"/></svg>Install</p>
+    <h2 id="install-title">Install</h2>
+    <div class="cta end">
+      <a class="btn primary" href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download for Windows</a>
+      <a class="btn" href="https://github.com/Joshua-Wiscombe/RadialBar">View on GitHub</a>
+    </div>
+  </div>
+  <ol class="inst">
+    <li><span class="n">01</span><p>Download <code>RadialBar.exe</code> and <code>install.cmd</code> from the <a href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest">latest release</a>.</p></li>
+    <li><span class="n">02</span><p>Run <code>install.cmd</code>.</p></li>
+    <li><span class="n">03</span><p>Hold the middle mouse button.</p></li>
+  </ol>
+  <p class="note"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg><span><strong>About the warning.</strong> The program is not code-signed, so Windows SmartScreen may warn you the first time it runs. Choose <em>More info</em>, then <em>Run anyway</em>. The source is public, so you can read it or build it yourself.</span></p>
+</section>
+</main>
+
+<footer class="foot">
+  <span class="brand"><img src="assets/icon-64.png" width="24" height="24" alt=""><span>RadialBar</span></span>
+  <span>MIT licence. For Windows 10 and 11.</span>
+  <a href="https://github.com/Joshua-Wiscombe/RadialBar">github.com/Joshua-Wiscombe/RadialBar</a>
+</footer>
+
+<script src="assets/demo.js"></script>
+</body>
+</html>

@@ -9,3 +9,10 @@ settings.json
 .claude/
 menu.backup.json
 menu.installed.json
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
