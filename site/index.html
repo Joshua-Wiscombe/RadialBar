@@ -339,12 +339,19 @@
 </section>
 
 <section id="install" class="install" aria-labelledby="install-title">
-  <div class="sec-head">
-    <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(180 8 8)"/></svg>Install</p>
-    <h2 id="install-title">Install</h2>
-    <div class="cta end">
-      <a class="btn primary" href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download for Windows</a>
-      <a class="btn" href="https://github.com/Joshua-Wiscombe/RadialBar">View on GitHub</a>
+  <div class="sec-head inst-head">
+    <div class="inst-copy">
+      <p class="eyebrow"><svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><use href="#ring8"/><use href="#seg" class="lit" transform="rotate(180 8 8)"/></svg>Install</p>
+      <h2 id="install-title">Put it on your middle button</h2>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Joshua-Wiscombe/RadialBar/releases/latest"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download for Windows</a>
+        <a class="btn" href="https://github.com/Joshua-Wiscombe/RadialBar">View on GitHub</a>
+      </div>
+    </div>
+    <div class="ring3d">
+      <canvas id="ring" role="img" aria-label="The RadialBar ring as a 3D glass object. Drag it to spin it."></canvas>
+      <img class="ring-flat" src="assets/icon-180.png" width="180" height="180" alt="The RadialBar icon: a silver glass ring with an opening and a bead." loading="lazy">
+      <p class="ring-hint" aria-hidden="true">Drag to spin</p>
     </div>
   </div>
   <ol class="inst">
@@ -363,5 +370,6 @@
 </footer>
 
 <script src="assets/demo.js"></script>
+<script src="assets/depth.js"></script>
 </body>
 </html>

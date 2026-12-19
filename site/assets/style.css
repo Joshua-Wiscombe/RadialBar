@@ -80,8 +80,13 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 .demo-help{margin-top:14px;font-size:.875rem;color:var(--muted)}
 
 /* stage: a desktop with two windows open, and the live menu resting on it */
-.stage{position:relative;height:clamp(460px,46vw,600px);border-radius:24px;overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1px solid rgba(255,255,255,.12);isolation:isolate;background:#17143a}
-.desk{position:absolute;inset:0;pointer-events:none;
+.stage{position:relative;height:clamp(460px,46vw,600px);border-radius:24px;overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1px solid rgba(255,255,255,.12);isolation:isolate;background:#17143a;
+  transform:perspective(1600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-origin:50% 62%;box-shadow:0 46px 90px -34px rgba(0,0,0,.75)}
+/* a soft light that follows the pointer across the scene */
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(42% 62% at calc(50% + var(--px,0)*38%) calc(42% + var(--py,0)*38%),rgba(255,255,255,.11),rgba(255,255,255,0) 70%)}
+.desk{position:absolute;inset:0;pointer-events:none}
+.desk::before{content:"";position:absolute;inset:-5%;transform:translate3d(calc(var(--px,0)*-8px),calc(var(--py,0)*-6px),0);
   background:
     radial-gradient(58% 80% at 8% 104%,#ff8f5a 0,rgba(255,143,90,0) 62%),
     radial-gradient(46% 70% at 96% -6%,#ffc46b 0,rgba(255,196,107,0) 60%),
@@ -91,11 +96,11 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 .dw{position:absolute;border-radius:10px;overflow:hidden;box-shadow:0 26px 60px rgba(10,6,34,.5),0 0 0 1px rgba(255,255,255,.1);font:400 13px/1.55 var(--font)}
 .dw-bar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 14px;font-size:12px}
 .dw-bar em{font-style:normal;letter-spacing:.04em;opacity:.55}
-.dw-code{left:7%;top:11%;width:43%;height:74%;background:#14161c;color:#cfd4dc}
+.dw-code{left:7%;top:11%;width:43%;height:74%;background:#14161c;color:#cfd4dc;transform:translate3d(calc(var(--px,0)*-16px),calc(var(--py,0)*-11px),0)}
 .dw-code .dw-bar{background:#1c1f27;color:#a9afbb}
 .dw-code pre{margin:0;padding:14px 16px;font:400 12.5px/1.7 var(--mono);white-space:pre;overflow:hidden}
 .dw .k{color:#8fc7f4}.dw .s{color:#e9b57d}.dw .p{color:#7d8492}.dw .b{color:#c4a7f5}
-.dw-note{right:7%;top:19%;width:33%;height:66%;background:#f4f1ea;color:#23242a}
+.dw-note{right:7%;top:19%;width:33%;height:66%;background:#f4f1ea;color:#23242a;transform:translate3d(calc(var(--px,0)*-30px),calc(var(--py,0)*-20px),0)}
 .dw-note .dw-bar{background:#e9e5dc;color:#5d5f68}
 .dw-doc{padding:18px 22px}
 .dw-doc h4{margin:0 0 10px;font:600 19px/1.2 var(--display)}
@@ -165,7 +170,7 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 /* features */
 .features{padding-block:clamp(72px,9vw,120px)}
 .cards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:48px}
-.card{grid-column:span 12;background:var(--bg-2);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.card{position:relative;grid-column:span 12;background:var(--bg-2);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .span-7{grid-column:span 7}.span-5{grid-column:span 5}
 .pic{background:#111}
 .pic img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
@@ -213,6 +218,17 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
 .w-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}
 .w-drop{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);color:var(--text-2);font-size:.8125rem}
 
+/* tilt: picture cards and the settings shots lean under the pointer (added by depth.js on mouse devices) */
+.tilt{position:relative;transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease)}
+.tilt.on{transition:transform .1s linear}
+.tilt .pic{overflow:hidden}
+.tilt .pic img{transform:scale(1.06) translate3d(calc(var(--px,0)*-11px),calc(var(--py,0)*-9px),0);transition:transform .6s var(--ease)}
+.tilt.on .pic img{transition:transform .1s linear}
+.tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s var(--ease);
+  background:radial-gradient(55% 55% at calc(50% + var(--px,0)*50%) calc(50% + var(--py,0)*50%),rgba(255,255,255,.10),rgba(255,255,255,0) 70%)}
+.tilt.on::after{opacity:1}
+.shot.tilt::after{border-radius:16px}
+
 /* settings */
 .settings{padding-block:clamp(72px,9vw,120px)}
 .shots{margin-top:48px;display:grid;gap:20px;justify-items:start}
@@ -248,6 +264,17 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
 
 /* install */
 .install{padding-block:clamp(72px,9vw,120px) clamp(80px,10vw,128px)}
+.inst-head{grid-template-columns:minmax(0,1fr) clamp(260px,34vw,430px);align-items:center}
+.inst-head .eyebrow{grid-column:auto}
+.inst-copy{display:grid;gap:22px;justify-items:start}
+.ring3d{position:relative;aspect-ratio:1;width:100%}
+.ring3d canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.ring3d.grab canvas{cursor:grabbing}
+.ring-flat{display:none;width:56%;margin:22% auto 0;border-radius:22%}
+.ring3d.flat canvas,html:not(.js) .ring3d canvas{display:none}
+.ring3d.flat .ring-flat,html:not(.js) .ring-flat{display:block}
+.ring-hint{position:absolute;left:0;right:0;bottom:2%;text-align:center;font-size:.875rem;color:var(--muted);pointer-events:none}
+.ring3d.flat .ring-hint,html:not(.js) .ring-hint{display:none}
 .inst{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .inst li{display:grid;align-content:space-between;gap:32px;min-height:168px;padding:24px 26px 28px;background:var(--bg-2);border:1px solid var(--line);border-radius:20px}
 .inst .n{font:500 .9375rem/1 var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
@@ -262,6 +289,7 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
 
 @media (max-width:980px){
   .sec-head{grid-template-columns:1fr}
+  .ring3d{max-width:340px;justify-self:center}
   .cta.end{justify-content:flex-start}
   .hero-side{grid-template-columns:1fr}
   .lead{grid-row:auto}
