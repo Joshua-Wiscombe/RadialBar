@@ -4,3 +4,8 @@
 menu.json
 settings.json
 *.log
+
+# Local preview settings
+.claude/
+menu.backup.json
+menu.installed.json

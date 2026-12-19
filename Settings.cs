@@ -755,6 +755,10 @@ namespace RadialBar
                 p.AddSide("Start with Windows", null, start);
                 start.Changed += delegate { app.FlipStartup(); start.Put(app.StartupOn); };
             }
+            PushButton find = new PushButton(u, dFont, "Find apps");
+            find.Width = (int)(110 * u);
+            p.AddSide("Add apps from this PC", "Looks through the Start menu and any drives you choose.", find);
+            find.Pressed += delegate { using (FinderForm f = new FinderForm(menuPath, u)) f.ShowDialog(this); };
             PushButton edit = new PushButton(u, dFont, "Edit items");
             edit.Width = (int)(110 * u);
             p.AddSide("Items on the ring", "What each direction does is kept in menu.json.", edit);

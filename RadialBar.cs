@@ -255,6 +255,9 @@ namespace RadialBar
         public bool IsVolume;       // an outer option that is a volume slider
         public bool IsNowPlaying;   // shows what is playing instead of a fixed name
         public bool IsMute;         // a Mute item: reads "Unmute" while the sound is muted
+        public bool IsOutputs;      // a placeholder that becomes one option for each connected sound output
+        public string OutputId;     // an option that switches to this sound output
+        public bool ShowsOutput;    // a main item that switches sound output: it is named after the output in use
         public string FirstTarget()
         {
             foreach (Step s in Steps) if (s.Kind == "open") return s.Target;
@@ -405,7 +408,10 @@ namespace RadialBar
                 foreach (object oo in List(d, "outer"))
                 {
                     Dictionary<string, object> od = oo as Dictionary<string, object>;
-                    if (od != null) it.Outer.Add(ParseItem(od));
+                    if (od == null) continue;
+                    Item sub = ParseItem(od);
+                    if (sub.IsOutputs) AudioSwitch.AddOutputs(it.Outer, it);
+                    else it.Outer.Add(sub);
                 }
                 c.Items.Add(it);
             }
@@ -418,8 +424,8 @@ namespace RadialBar
             foreach (Item it in c.Items)
             {
                 if (it.IsNowPlaying) c.UsesMedia = true;
-                if (it.IsMute) c.UsesVolume = true;
-                foreach (Item o in it.Outer) { if (o.IsNowPlaying) c.UsesMedia = true; if (o.IsVolume || o.IsMute) c.UsesVolume = true; }
+                if (it.IsMute || it.ShowsOutput) c.UsesVolume = true;
+                foreach (Item o in it.Outer) { if (o.IsNowPlaying) c.UsesMedia = true; if (o.IsVolume || o.IsMute || o.OutputId != null) c.UsesVolume = true; }
             }
             return c;
         }
@@ -439,6 +445,8 @@ namespace RadialBar
             if (!any) AddSteps(it.Steps, d);
             if (it.Steps.Count == 1 && it.Steps[0].Kind == "keys" && string.Equals((it.Steps[0].Value ?? "").Trim(), "mute", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(it.Label.Trim(), "Mute", StringComparison.OrdinalIgnoreCase)) it.IsMute = true;
+            if (B(d, "outputs")) it.IsOutputs = true;
+            if (it.Steps.Count > 0 && it.Steps[0].Kind == "audio") it.ShowsOutput = true;
             if (B(d, "volume")) { it.IsVolume = true; it.Weight = 2f; if (string.IsNullOrEmpty(it.GlyphSpec)) it.GlyphSpec = "volume"; }
             if (B(d, "nowPlaying")) { it.IsNowPlaying = true; it.Weight = 1.4f; }
             double size = N(d, "size", 0);
@@ -1005,6 +1013,35 @@ namespace RadialBar
             live.Icon = null; live.Plate = false;
             return live;
         }
+        // An option for a sound output shows a tick while that output is the one in use.
+        readonly string glyphTick = char.ConvertFromUtf32(0xE73E);
+        Item OutputLook(Item it)
+        {
+            if (it.OutputId != AudioSwitch.DefaultId) return it;
+            live.Label = it.Label; live.Glyph = glyphTick; live.Icon = null; live.Plate = false;
+            return live;
+        }
+        float skewIcon, skewLabel;   // how far the picture and the name sit from an option's middle, to follow a tilted option
+
+        // The left and right edge of a shape at one height.
+        static bool SpanAt(GraphicsPath p, float y, out float x0, out float x1)
+        {
+            x0 = float.MaxValue; x1 = float.MinValue;
+            using (GraphicsPath f = (GraphicsPath)p.Clone())
+            {
+                f.Flatten(null, 0.5f);
+                PointF[] pts = f.PathPoints;
+                for (int i = 0; i < pts.Length; i++)
+                {
+                    PointF a = pts[i], b = pts[(i + 1) % pts.Length];
+                    if ((a.Y <= y) == (b.Y <= y)) continue;
+                    float x = a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y);
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                }
+            }
+            return x1 > x0;
+        }
         readonly StringFormat centerFmt, textFmt, wrapFmt;
         readonly float lightMul, rimMul;
         readonly Dictionary<Bitmap, Bitmap> iconsBig = new Dictionary<Bitmap, Bitmap>(), iconsSmall = new Dictionary<Bitmap, Bitmap>();
@@ -1258,6 +1295,14 @@ namespace RadialBar
                     if (a == null) continue;
                     it = MuteLook(); show = 3;
                 }
+                else if (it.ShowsOutput)
+                {
+                    // Named after the sound output in use, so it is clear what a press will move away from.
+                    if (a == null) continue;
+                    live.Label = AudioSwitch.NameFor(it) ?? it.Label;
+                    live.Glyph = it.Glyph; live.Icon = it.Icon; live.Plate = it.Plate;
+                    it = live; show = 3;
+                }
                 Content(g, it, c + (float)Math.Cos(rad) * rm, c + (float)Math.Sin(rad) * rm, 32 * s, a == null ? 1f : 1f + 0.15f * a.Item[i].X, innerMax, false, 1f, show);
             }
         }
@@ -1423,6 +1468,16 @@ namespace RadialBar
                         float ro = (o0 + o1) / 2 - shift;
                         float tx = c + (float)Math.Cos(rad) * ro, ty = c + (float)Math.Sin(rad) * ro;
                         GraphicsPath tile = Renderer.RoundedSector(c, o0, top, b0, b1, fan >= 359.9f && m == 1 ? 0 : 2.5f * s, 14 * s);
+                        // An option off to one side is tilted, so its picture and its name are each centred on the option
+                        // at their own height rather than on its middle point.
+                        float lblX = tx, icoX = tx, lblW = float.MaxValue;
+                        if (!oi.IsVolume && !oi.IsNowPlaying && fan < 359.9f)
+                        {
+                            float th0 = label.GetHeight(g), tot0 = 27 * s + th0, sx0, sx1;
+                            if (SpanAt(tile, ty - tot0 / 2 + 27 * s + th0 / 2, out sx0, out sx1)) { lblX = (sx0 + sx1) / 2; lblW = sx1 - sx0 - 5 * s; }
+                            if (SpanAt(tile, ty - tot0 / 2 + 11.5f * s, out sx0, out sx1)) icoX = (sx0 + sx1) / 2;
+                        }
+                        bool inUse = oi.OutputId != null && oi.OutputId == AudioSwitch.DefaultId;
                         if (j == selJ && fan < 359.9f) tile = Renderer.Liquify(tile, tx, ty, a.SubX.X, a.SubY.X);
                         using (GraphicsPath p = tile)
                         {
@@ -1432,6 +1487,7 @@ namespace RadialBar
                             using (LinearGradientBrush sheen = new LinearGradientBrush(pb, Color.FromArgb(30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f)) g.FillPath(sheen, p);
                             using (Pen rim = RimPen(pb, 1.4f * s, 0.95f, false)) g.DrawPath(rim, p);
                             g.FillPath(light, p);
+                            if (inUse) using (SolidBrush on = new SolidBrush(Color.FromArgb(A(40 * grow), 255, 255, 255))) g.FillPath(on, p);
                             g.DrawPath(edgeLight, p);
                             Lens(g, p, a.Sub[i][j].X);
                         }
@@ -1440,7 +1496,12 @@ namespace RadialBar
                         float maxW = Math.Min(130 * s, chord * (float)Math.Abs(Math.Sin(rad)) + (o1 - o0) * (float)Math.Abs(Math.Cos(rad)) - 14 * s);
                         if (oi.IsVolume) VolumeTile(g, b0, b1, shift, contentAlpha, a.Vol);
                         else if (oi.IsNowPlaying) NowTile(g, oi, tx, ty, 1f + 0.10f * a.Sub[i][j].X, maxW, contentAlpha);
-                        else Content(g, oi.IsMute ? MuteLook() : oi, tx, ty, 23 * s, 1f + 0.10f * a.Sub[i][j].X, maxW, true, contentAlpha, 3);
+                        else
+                        {
+                            skewIcon = (icoX - tx) * 0.85f; skewLabel = (lblX - tx) * 0.85f;
+                            Content(g, oi.IsMute ? MuteLook() : OutputLook(oi), tx, ty, 23 * s, 1f + 0.10f * a.Sub[i][j].X, Math.Min(maxW, lblW), true, contentAlpha, 3);
+                            skewIcon = 0; skewLabel = 0;
+                        }
                     }
                 }
 
@@ -1518,7 +1579,7 @@ namespace RadialBar
             else if (hasVisual)
             {
                 float sz = icon * iconScale, cy = top + icon / 2;
-                RectangleF box = new RectangleF(x - sz / 2, cy - sz / 2, sz, sz);
+                RectangleF box = new RectangleF(x + skewIcon - sz / 2, cy - sz / 2, sz, sz);
                 if (it.Icon != null)
                 {
                     Bitmap img;
@@ -1554,7 +1615,7 @@ namespace RadialBar
                 {
                     Font f = Glyphs.IsIconFont(it.Glyph) ? (small ? glyphSmall : glyphBig) : (small ? symSmall : symBig);
                     GraphicsState st = g.Save();
-                    g.TranslateTransform(x, cy); g.ScaleTransform(iconScale, iconScale);
+                    g.TranslateTransform(x + skewIcon, cy); g.ScaleTransform(iconScale, iconScale);
                     RectangleF r0 = new RectangleF(-icon * 1.5f, -icon / 2, icon * 3, icon);
                     using (SolidBrush shade = new SolidBrush(Color.FromArgb(A(95 * alpha), 0, 0, 0)))
                     using (SolidBrush white = new SolidBrush(Color.FromArgb(A(255 * alpha), 255, 255, 255)))
@@ -1569,7 +1630,7 @@ namespace RadialBar
             }
             if (hasLabel && (parts & 2) != 0)
             {
-                RectangleF r = new RectangleF(x - maxW / 2, top, maxW, textH + 2);
+                RectangleF r = new RectangleF(x + skewLabel - maxW / 2, top, maxW, textH + 2);
                 using (SolidBrush shade = new SolidBrush(Color.FromArgb(A(130 * alpha), 0, 0, 0)))
                 using (SolidBrush white = new SolidBrush(Color.FromArgb(A(255 * alpha), 255, 255, 255)))
                 {
@@ -2164,6 +2225,98 @@ namespace RadialBar
             return name ?? "";
         }
 
+        public static volatile string DefaultId, DefaultName, DefaultFull;   // the output in use, as last read
+
+        // What a menu item that switches outputs calls the one in use: its own short name for it where it has one.
+        public static string NameFor(Item it)
+        {
+            string full = DefaultFull;
+            if (full != null && it.Steps.Count > 0)
+                foreach (string part in (it.Steps[0].Value ?? "").Split('|'))
+                {
+                    string f = part.Trim();
+                    if (f.Length > 0 && !f.StartsWith("id:", StringComparison.Ordinal) && full.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) return f;
+                }
+            return DefaultName;
+        }
+        public static volatile bool Watching;                    // the menu lists the outputs, so a change in them matters
+        static string signature = "";
+
+        // Windows names an output "Speakers (Focusrite USB Audio)": the part that tells outputs apart is the useful one.
+        public static string Short(string name)
+        {
+            name = (name ?? "").Trim();
+            int open = name.IndexOf(" (", StringComparison.Ordinal);
+            if (open <= 0 || !name.EndsWith(")", StringComparison.Ordinal)) return name;
+            string outside = name.Substring(0, open).Trim(), inside = name.Substring(open + 2, name.Length - open - 3).Trim();
+            string o = outside.ToLowerInvariant();
+            foreach (string dull in new string[] { "speakers", "speaker", "headphones", "headphone", "headset", "headset earphone", "digital audio", "digital output", "line out", "output", "realtek digital output", "hdmi" })
+                if (o == dull) return Trim(inside.Length > 0 ? inside : outside);
+            return Trim(outside);
+        }
+
+        // "Focusrite Usb Audio" says no more than "Focusrite".
+        static string Trim(string name)
+        {
+            bool cut = true;
+            while (cut)
+            {
+                cut = false;
+                foreach (string tail in new string[] { " Audio", " USB", " Usb", " Device", " Audio Device" })
+                    if (name.Length > tail.Length + 2 && name.EndsWith(tail, StringComparison.Ordinal)) { name = name.Substring(0, name.Length - tail.Length).TrimEnd(); cut = true; }
+            }
+            return name;
+        }
+
+        static string Symbol(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            foreach (string w in new string[] { "headphone", "headset", "earphone", "earbud", "buds", "airpods" }) if (n.IndexOf(w, StringComparison.Ordinal) >= 0) return "headphones";
+            foreach (string w in new string[] { "hdmi", "nvidia", "display", "monitor", " tv", "amd high definition" }) if (n.IndexOf(w, StringComparison.Ordinal) >= 0) return "monitor";
+            return "speaker";
+        }
+
+        static string Sign(List<Device> list)
+        {
+            StringBuilder b = new StringBuilder();
+            foreach (Device d in list) b.Append(d.Id).Append('|');
+            return b.ToString();
+        }
+
+        // One option for each output the item switches between: the ones it names, or every connected one (six at most).
+        public static void AddOutputs(List<Item> into, Item parent)
+        {
+            try
+            {
+                string def;
+                List<Device> list = List(out def);
+                signature = Sign(list);
+                Watching = true;
+                foreach (Device d in list) if (d.Id == def && DefaultId == null) { DefaultId = def; DefaultName = Short(d.Name); DefaultFull = d.Name; }
+                List<KeyValuePair<Device, string>> show = new List<KeyValuePair<Device, string>>();
+                string[] named = parent.Steps.Count > 0 && parent.Steps[0].Kind == "audio" ? (parent.Steps[0].Value ?? "").Split('|') : new string[0];
+                bool all = named.Length == 0 || (named.Length == 1 && (named[0].Trim().Length == 0 || string.Equals(named[0].Trim(), "next", StringComparison.OrdinalIgnoreCase)));
+                if (all) foreach (Device d in list) show.Add(new KeyValuePair<Device, string>(d, Short(d.Name)));
+                else
+                    foreach (string part in named)
+                    {
+                        string f = part.Trim();
+                        if (f.Length == 0) continue;
+                        foreach (Device d in list) if (d.Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) { show.Add(new KeyValuePair<Device, string>(d, f)); break; }
+                    }
+                // With more than six, the one in use takes the last place so it is always among them.
+                for (int i = 6; i < show.Count; i++) if (show[i].Key.Id == def) { show[5] = show[i]; break; }
+                for (int i = 0; i < show.Count && i < 6; i++)
+                {
+                    Item it = new Item();
+                    it.Label = show[i].Value; it.OutputId = show[i].Key.Id; it.GlyphSpec = Symbol(show[i].Key.Name);
+                    it.Steps.Add(new Step { Kind = "audio", Value = "id:" + show[i].Key.Id });
+                    into.Add(it);
+                }
+            }
+            catch (Exception ex) { Logger.Log("sound outputs could not be listed: " + ex.Message); }
+        }
+
         // The sound outputs that are plugged in and switched on, and which one is the default now.
         public static List<Device> List(out string defaultId)
         {
@@ -2265,12 +2418,18 @@ namespace RadialBar
                         IMMDevice dev;
                         if (en.GetDefaultAudioEndpoint(0, 1, out dev) == 0 && dev != null)
                         {
+                            try { string id; dev.GetId(out id); string full = NameOf(dev); DefaultId = id; DefaultFull = full; DefaultName = Short(full); } catch { }
                             Guid iid = typeof(IAudioEndpointVolume).GUID;
                             object o;
                             if (dev.Activate(ref iid, 23, IntPtr.Zero, out o) == 0) ep = (IAudioEndpointVolume)o;
                             Marshal.ReleaseComObject(dev);
                         }
                         Marshal.ReleaseComObject(en);
+                        if (Watching)
+                        {
+                            // An output was plugged in or removed: the menu is read again so its list matches.
+                            try { string d0; string now = Sign(List(out d0)); if (now != signature) { signature = now; App.MenuChanged(); } } catch { }
+                        }
                         float cur;
                         if (ep != null && w < 0 && ep.GetMasterVolumeLevelScalar(out cur) == 0) Level = cur;
                         int mute;
@@ -2287,13 +2446,19 @@ namespace RadialBar
         {
             string defId;
             List<Device> devices = List(out defId);
+            if (wanted.Length == 1 && string.Equals((wanted[0] ?? "").Trim(), "next", StringComparison.OrdinalIgnoreCase))
+            {
+                // "next" goes through every output that is connected.
+                wanted = new string[devices.Count];
+                for (int i = 0; i < devices.Count; i++) wanted[i] = "id:" + devices[i].Id;
+            }
             List<Device> match = new List<Device>();
             foreach (string w in wanted)
             {
                 string frag = (w ?? "").Trim();
                 Device found = null;
                 if (frag.Length > 0)
-                    foreach (Device d in devices) if (d.Name.IndexOf(frag, StringComparison.OrdinalIgnoreCase) >= 0) { found = d; break; }
+                    foreach (Device d in devices) if (frag.StartsWith("id:", StringComparison.Ordinal) ? d.Id == frag.Substring(3) : d.Name.IndexOf(frag, StringComparison.OrdinalIgnoreCase) >= 0) { found = d; break; }
                 match.Add(found);
             }
             Device target = null;
@@ -2304,7 +2469,7 @@ namespace RadialBar
             {
                 int k = (cur + step + match.Count) % match.Count;
                 Device cand = match[k];
-                if (cand != null && (cand.Id != defId || match.Count == 1)) { target = cand; targetLabel = wanted[k].Trim(); }
+                if (cand != null && (cand.Id != defId || match.Count == 1)) { target = cand; targetLabel = wanted[k].Trim().StartsWith("id:", StringComparison.Ordinal) ? Short(cand.Name) : wanted[k].Trim(); }
             }
             if (target == null)
             {
@@ -2315,6 +2480,7 @@ namespace RadialBar
             }
             if (target.Id != defId) SetDefault(target.Id);
             Logger.Log("sound output set to " + target.Name);
+            DefaultId = target.Id; DefaultFull = target.Name; DefaultName = Short(target.Name);
             return targetLabel;   // the short name from the menu reads better than Windows' full device name
         }
     }
@@ -2546,6 +2712,7 @@ namespace RadialBar
                 Thread.Sleep(150);          // let Windows finish moving to the new output,
                 Sound.Play("on");           // so this chime comes out of it
                 App.Toast("Sound: " + name);
+                AudioSwitch.RefreshVolume();   // the volume slider and the "in use" mark follow the new output
                 return;
             }
             if (st.Kind != "open") return;
@@ -2712,6 +2879,13 @@ namespace RadialBar
         }
 
         // Shows the small pill next to the pointer. Safe to call from any thread.
+        // The menu depends on something outside its file that has changed (the sound outputs), so it is read again.
+        public static void MenuChanged()
+        {
+            App a = instance; if (a == null) return;
+            try { a.win.BeginInvoke(new MethodInvoker(delegate { a.reloadTimer.Stop(); a.reloadTimer.Start(); })); } catch { }
+        }
+
         public static void Toast(string text)
         {
             App a = instance; if (a == null) return;
@@ -3264,7 +3438,7 @@ namespace RadialBar
                     anim.Closing = closing; anim.Selected = ph == 2;
                     anim.PointerDX = mx - s.CX; anim.PointerDY = my - s.CY; anim.S = s.Scale;
                     anim.Vol = AudioSwitch.Level;
-                    int mediaNow = Media.Version * 4 + AudioSwitch.Muted + 1;   // anything shown live that can change while the menu is open
+                    int mediaNow = Media.Version * 4 + AudioSwitch.Muted + 1 + (AudioSwitch.DefaultId ?? "").GetHashCode() * 8;   // anything shown live that can change while the menu is open
                     bool settled = anim.Step(s.Cfg, h, sb, closing, dt, reduce);
                     if (closing && anim.Open.X < 0.03f)
                     {
@@ -3499,7 +3673,7 @@ namespace RadialBar
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             Application.EnableVisualStyles();
             string config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "menu.json");
-            string render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
+            string render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--config" && i + 1 < args.Length) config = Path.GetFullPath(args[++i]);
@@ -3516,6 +3690,11 @@ namespace RadialBar
                 else if (args[i] == "--settings-shot" && i + 1 < args.Length) settingsShot = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--page" && i + 1 < args.Length) page = int.Parse(args[++i]);
                 else if (args[i] == "--mark" && i + 1 < args.Length) markOut = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--finder-shot" && i + 1 < args.Length) finderShot = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--typed" && i + 1 < args.Length) typed = args[++i];
+                else if (args[i] == "--scan-test" && i + 1 < args.Length) scanOut = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--scan-dir" && i + 1 < args.Length) scanDir = args[++i];
+                else if (args[i] == "--add-test") addTest = true;
             }
 
             if (audioOut != null)
@@ -3557,6 +3736,55 @@ namespace RadialBar
                     }
                     canvas.Save(markOut, ImageFormat.Png);
                 }
+                return;
+            }
+
+            if (finderShot != null)
+            {
+                // Draws the Find apps window to a picture, without ever showing it.
+                using (FinderForm f = new FinderForm(config, rs))
+                using (Bitmap shot = f.Snapshot(typed, 3))
+                    shot.Save(finderShot, ImageFormat.Png);
+                return;
+            }
+
+            if (scanOut != null)
+            {
+                // Lists what the app scan finds, to a file: how many, how long it took, and a few names of each kind.
+                StringBuilder sb = new StringBuilder();
+                try
+                {
+                    List<FoundApp> found = new List<FoundApp>();
+                    HashSet<string> seen = new HashSet<string>();
+                    Stopwatch sw = Stopwatch.StartNew();
+                    AppScan.StartMenu(found, seen);
+                    int a = found.Count; long ta = sw.ElapsedMilliseconds;
+                    AppScan.Store(found, seen);
+                    int b = found.Count - a; long tb = sw.ElapsedMilliseconds - ta;
+                    sb.AppendLine("start menu: " + a + " in " + ta + " ms; store: " + b + " in " + tb + " ms");
+                    int c0 = found.Count;
+                    if (scanDir != null)
+                    {
+                        sw.Restart();
+                        AppScan.Drive(scanDir, found, seen, null, null);
+                        sb.AppendLine("folder scan: " + (found.Count - c0) + " in " + sw.ElapsedMilliseconds + " ms");
+                    }
+                    Action<int, int> few = delegate (int from, int to) { for (int i = from; i < to && i < from + 5; i++) sb.AppendLine("  " + found[i].Name + "  |  " + found[i].Open + (found[i].Args.Length > 0 ? "  |  args" : "")); };
+                    few(0, a); few(a, a + b); few(c0, found.Count);
+                    if (addTest)
+                    {
+                        List<FoundApp> pick = new List<FoundApp>();
+                        if (a > 0) pick.Add(found[0]);
+                        if (b > 0) pick.Add(found[a]);
+                        sb.AppendLine("added to ring: " + MenuFile.Add(config, -1, pick));
+                        pick.Clear();
+                        for (int i = 1; i < a && pick.Count < 2; i++) pick.Add(found[i]);
+                        sb.AppendLine("added under first item: " + MenuFile.Add(config, 0, pick));
+                        sb.AppendLine("added to a new folder: " + MenuFile.Add(config, -2, found.GetRange(0, Math.Min(6, found.Count))));
+                    }
+                }
+                catch (Exception ex) { sb.AppendLine("ERROR: " + ex); }
+                File.WriteAllText(scanOut, sb.ToString());
                 return;
             }
 
@@ -3618,8 +3846,8 @@ namespace RadialBar
   ""items"": [
     { ""label"": ""Notepad"", ""open"": ""notepad.exe"" },
     { ""label"": ""Browser"", ""open"": ""https://www.bing.com"", ""glyph"": ""globe"" },
-    { ""label"": ""Sound"", ""keys"": ""mute"", ""glyph"": ""volume"",
-      ""outer"": [ { ""label"": ""Volume"", ""volume"": true }, { ""label"": ""Mute"", ""keys"": ""mute"", ""glyph"": ""mute"" } ] },
+    { ""label"": ""Sound"", ""audio"": ""next"", ""glyph"": ""volume"",
+      ""outer"": [ { ""label"": ""Volume"", ""volume"": true }, { ""label"": ""Mute"", ""keys"": ""mute"", ""glyph"": ""mute"" }, { ""outputs"": true } ] },
     { ""label"": ""Downloads"", ""open"": ""%USERPROFILE%\\Downloads"",
       ""outer"": [ { ""label"": ""Desktop"", ""open"": ""%USERPROFILE%\\Desktop"" }, { ""label"": ""Documents"", ""open"": ""%USERPROFILE%\\Documents"" } ] },
     { ""label"": ""Screenshot"", ""screenshot"": ""full"", ""glyph"": ""camera"",

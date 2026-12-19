@@ -21,12 +21,15 @@
     },
     {
       "label": "Sound",
-      // Part of each output's name, as Windows shows it. A list switches to the next one each time.
-      "audio": ["Speakers", "Headphones"],
+      // "next" goes through every connected output. Or name the ones you use, by part of the name
+      // Windows shows: "audio": ["Speakers", "Headphones"].
+      "audio": "next",
       "glyph": "volume",
       "outer": [
         { "label": "Volume", "volume": true },
-        { "label": "Mute", "keys": "mute", "glyph": "mute" }
+        { "label": "Mute", "keys": "mute", "glyph": "mute" },
+        // One option for each output, with a tick on the one in use.
+        { "outputs": true }
       ]
     },
     {
