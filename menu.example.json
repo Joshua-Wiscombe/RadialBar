@@ -1,0 +1,81 @@
+{
+  // An example menu that shows each kind of item. Copy what you need into menu.json.
+  // The first item sits at the top of the ring; the rest follow clockwise.
+  "items": [
+    {
+      "label": "Browser",
+      "open": "https://example.com",
+      "glyph": "globe",
+      "outer": [
+        { "label": "Mail", "open": "https://mail.example.com", "glyph": "mail" },
+        { "label": "Reopen tab", "keys": "ctrl+shift+t", "glyph": "refresh" }
+      ]
+    },
+    {
+      "label": "Notes",
+      "open": "notepad.exe",
+      "outer": [
+        // "new": true starts another copy instead of switching to the one already open.
+        { "label": "New window", "open": "notepad.exe", "new": true, "glyph": "plus" }
+      ]
+    },
+    {
+      "label": "Sound",
+      // Part of each output's name, as Windows shows it. A list switches to the next one each time.
+      "audio": ["Speakers", "Headphones"],
+      "glyph": "volume",
+      "outer": [
+        { "label": "Volume", "volume": true },
+        { "label": "Mute", "keys": "mute", "glyph": "mute" }
+      ]
+    },
+    {
+      "label": "Downloads",
+      "open": "%USERPROFILE%\\Downloads",
+      "outer": [
+        { "label": "Desktop", "open": "%USERPROFILE%\\Desktop" },
+        { "label": "Documents", "open": "%USERPROFILE%\\Documents" }
+      ]
+    },
+    {
+      "label": "Screenshot",
+      "screenshot": "full",
+      "glyph": "camera",
+      "outer": [
+        { "label": "Draw", "screenshot": "draw", "glyph": "pen" },
+        { "label": "Area", "screenshot": "area", "glyph": "crop" },
+        { "label": "Circle", "screenshot": "circle", "glyph": "circle" }
+      ]
+    },
+    {
+      "label": "Play / Pause",
+      "keys": "play_pause",
+      "glyph": "play",
+      "nowPlaying": true,
+      "outer": [
+        { "label": "Next", "keys": "next_track", "glyph": "next" },
+        { "label": "Previous", "keys": "prev_track", "glyph": "prev" }
+      ]
+    },
+    {
+      "label": "Signature",
+      "glyph": "keyboard",
+      // A macro: several things done in order.
+      "steps": [
+        { "text": "Kind regards," },
+        { "keys": "enter" },
+        { "wait": 50 },
+        { "text": "Your name" }
+      ]
+    },
+    {
+      "label": "Windows",
+      "keys": "win+tab",
+      "glyph": "taskview",
+      "outer": [
+        { "label": "Show desktop", "keys": "win+d", "glyph": "desktop" },
+        { "label": "Lock", "keys": "win+l", "glyph": "lock" }
+      ]
+    }
+  ]
+}

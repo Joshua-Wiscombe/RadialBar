@@ -1,0 +1,6 @@
+# Built program and personal files stay out of the repository.
+# Attach RadialBar.exe to a GitHub Release instead of committing it.
+*.exe
+menu.json
+settings.json
+*.log
