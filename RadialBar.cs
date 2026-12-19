@@ -410,7 +410,13 @@ namespace RadialBar
                     Dictionary<string, object> od = oo as Dictionary<string, object>;
                     if (od == null) continue;
                     Item sub = ParseItem(od);
-                    if (sub.IsOutputs) AudioSwitch.AddOutputs(it.Outer, it);
+                    if (sub.IsOutputs)
+                    {
+                        // A size on the list of sound outputs is the size of each output in it.
+                        int at = it.Outer.Count;
+                        AudioSwitch.AddOutputs(it.Outer, it);
+                        if (od.ContainsKey("size")) for (int k = at; k < it.Outer.Count; k++) it.Outer[k].Weight = sub.Weight;
+                    }
                     else it.Outer.Add(sub);
                 }
                 c.Items.Add(it);
@@ -3687,7 +3693,7 @@ namespace RadialBar
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
             Application.EnableVisualStyles();
             string config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "menu.json");
-            string render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
+            string editTest = null, render = null, selfTestOut = null, audioOut = null, settingsShot = null, markOut = null, finderShot = null, scanOut = null, scanDir = null, typed = null; bool addTest = false; int page = 0; bool nudge = false; int hover = -1, sub = -1; float rs = 1f, open = 1f;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--config" && i + 1 < args.Length) config = Path.GetFullPath(args[++i]);
@@ -3703,6 +3709,7 @@ namespace RadialBar
                 else if (args[i] == "--nudge") nudge = true;
                 else if (args[i] == "--muted") AudioSwitch.Muted = 1;
                 else if (args[i] == "--settings-shot" && i + 1 < args.Length) settingsShot = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--edit-test" && i + 1 < args.Length) editTest = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--page" && i + 1 < args.Length) page = int.Parse(args[++i]);
                 else if (args[i] == "--mark" && i + 1 < args.Length) markOut = Path.GetFullPath(args[++i]);
                 else if (args[i] == "--finder-shot" && i + 1 < args.Length) finderShot = Path.GetFullPath(args[++i]);
@@ -3803,8 +3810,16 @@ namespace RadialBar
                 return;
             }
 
+            if (editTest != null)
+            {
+                // Runs the menu editor over the menu given by --config, with no window shown, and writes what happened.
+                using (SettingsForm f = new SettingsForm(null, config)) File.WriteAllText(editTest, f.EditTest());
+                return;
+            }
+
             if (settingsShot != null)
             {
+                SettingsForm.ShotItem = hover; SettingsForm.ShotOption = sub;
                 // Draws one page of the settings window to a picture, without ever showing the window.
                 if (rs != 1f) SettingsForm.ForceScale = rs;
                 using (SettingsForm f = new SettingsForm(null, config))

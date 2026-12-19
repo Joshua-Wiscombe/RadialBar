@@ -516,14 +516,21 @@ namespace RadialBar
         readonly Nav nav;
         readonly Stage stage;
         readonly PushButton reset;
-        readonly List<Page> pages = new List<Page>();
+        readonly List<Control> pages = new List<Control>();
+        readonly MenuEditor editor;
+        List<Item> seenAppItems;    // the app's own list of items when it was last looked at
+        int wantI = -1, wantJ = -1, wantOutsBefore; bool wantOutputs;   // where the Menu page wants the preview to rest
         readonly List<Action> refreshers = new List<Action>();   // each puts one control back in line with w
         readonly System.Windows.Forms.Timer saveTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer glassTimer = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer animTimer = new System.Windows.Forms.Timer();
         readonly Stopwatch clock = Stopwatch.StartNew();
         const string Hint = "Move the pointer over it to try it.\nClick it for a different background.";
+        const string EditHint = "The preview rests on what you are editing.\nChanges are saved as you make them.";
+        const int MenuPage = 3;
         public static float ForceScale;   // only for drawing the window to a picture at a chosen scale
+        public static int ShotItem = -1, ShotOption = -1;   // and which item the Menu page has picked in that picture
+        internal string EditTest() { return editor.SelfTest(); }
 
         // the preview
         GlassSession gs;
@@ -571,7 +578,7 @@ namespace RadialBar
                 Location = new Point(mi.rcWork.L + Math.Max(0, (mi.rcWork.R - mi.rcWork.L - Width) / 2), mi.rcWork.T + Math.Max(0, (mi.rcWork.B - mi.rcWork.T - Height) / 2));
 
             nav = new Nav(u, nFont, nameFont);
-            nav.Items = new string[] { "Look", "Feel", "Buttons", "Apps" };
+            nav.Items = new string[] { "Look", "Feel", "Buttons", "Menu", "Apps" };
             nav.SetBounds(0, 0, navW, height);
             nav.Changed += delegate { ShowPage(); };
             Controls.Add(nav);
@@ -580,8 +587,11 @@ namespace RadialBar
             pages.Add(LookPage(pageW, height));
             pages.Add(FeelPage(pageW, height));
             pages.Add(ButtonsPage(pageW, height));
+            editor = new MenuEditor(menuPath, u, hFont, tFont, dFont, pageW, height, MenuSaved, PreviewAt, Say);
+            pages.Add(editor.Page);
             pages.Add(AppsPage(pageW, height));
-            foreach (Page p in pages) { p.Location = new Point(navW, 0); Controls.Add(p); }
+            foreach (Control p in pages) { p.Location = new Point(navW, 0); Controls.Add(p); }
+            seenAppItems = app != null ? app.Current.Items : null;
             loading = false;
 
             reset = new PushButton(u, dFont, "Reset to defaults");
@@ -630,7 +640,7 @@ namespace RadialBar
             if (stage == null) return;
             int h = ClientSize.Height;
             nav.Height = h; stage.Height = h;
-            foreach (Page p in pages) p.Height = h;
+            foreach (Control p in pages) p.Height = h;
             reset.Top = h - (int)(52 * u);
         }
 
@@ -643,6 +653,7 @@ namespace RadialBar
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             if (saveTimer.Enabled) Save();
+            editor.Close();
             saveTimer.Dispose(); glassTimer.Dispose(); animTimer.Dispose();
             if (gs != null) { gs.Dispose(); gs = null; }
             if (frameG != null) frameG.Dispose();
@@ -655,6 +666,84 @@ namespace RadialBar
         void ShowPage()
         {
             for (int i = 0; i < pages.Count; i++) pages[i].Visible = i == nav.Index;
+            if (stage == null) return;
+            // On the Menu page the preview rests on the item being edited; elsewhere it picks its own.
+            if (nav.Index == MenuPage) editor.Shown(); else PreviewAt(-1, -1, 0, false);
+            stage.Caption = NowHint(); stage.Invalidate();
+        }
+
+        string NowHint() { return nav.Index == MenuPage ? EditHint : Hint; }
+
+        // ------------------------------------------------------------ the Menu page's side of the preview
+        void Say(string text) { if (stage != null) { stage.Caption = text; stage.Invalidate(); } }
+
+        static bool SameShape(List<Item> a, List<Item> b)
+        {
+            if (a == null || b == null || a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++) if (a[i].Outer.Count != b[i].Outer.Count) return false;
+            return true;
+        }
+
+        // menu.json was just written by the Menu page: read it the way the app does and show it.
+        void MenuSaved()
+        {
+            try
+            {
+                Config fresh = Config.Load(menuPath);
+                if (!SameShape(w.Items, fresh.Items)) anim = null;
+                w.Items = fresh.Items; w.UsesVolume = fresh.UsesVolume; w.UsesMedia = fresh.UsesMedia;
+            }
+            catch (Exception ex) { Say("The menu could not be read back: " + ex.Message); return; }
+            if (stage != null) { if (stage.Caption != NowHint()) { stage.Caption = NowHint(); stage.Invalidate(); } RebuildGlass(); }
+        }
+
+        void PreviewAt(int i, int j, int outsBefore, bool outputs)
+        {
+            wantI = i; wantJ = j; wantOutsBefore = outsBefore; wantOutputs = outputs;
+            if (gs == null || anim == null) return;
+            PlaceRest();
+            quiet = 0; animTimer.Start();
+        }
+
+        // Where the pointer "is" while the real one is elsewhere: on the item the Menu page names, or else on the
+        // first outer option there is, so the selection and the outer ring are both on show.
+        void PlaceRest()
+        {
+            restHover = -1; restSub = -1; restX = 0; restY = 0;
+            int n = w.Items.Count, i = wantI, j = -1;
+            if (i >= 0 && i < n)
+            {
+                Item it = w.Items[i];
+                if (wantJ >= 0 || wantOutputs)
+                {
+                    int outs = 0, first = -1;
+                    for (int k = 0; k < it.Outer.Count; k++) if (it.Outer[k].OutputId != null) { if (first < 0) first = k; outs++; }
+                    j = wantOutputs ? first : wantJ + wantOutsBefore * outs;
+                    if (j >= it.Outer.Count) j = -1;
+                }
+            }
+            else
+            {
+                i = -1;
+                for (int k = 0; k < n && i < 0; k++) if (w.Items[k].Outer.Count > 0) { i = k; j = 0; }
+                if (i < 0 && n > 0) i = 0;
+            }
+            if (i < 0) return;
+            restHover = i; restSub = j;
+            if (j >= 0)
+            {
+                float a0, a1;
+                Renderer.Span(w, i, j, out a0, out a1);
+                double a = (a0 + a1) / 2 * Math.PI / 180;
+                float r = (Renderer.RO0 + Renderer.RO1) / 2 * ps;
+                restX = (float)Math.Cos(a) * r; restY = (float)Math.Sin(a) * r;
+            }
+            else
+            {
+                double a = (-90 + i * 360.0 / n) * Math.PI / 180;
+                float r = (Renderer.RI0 + Renderer.RI1) / 2 * ps;
+                restX = (float)Math.Cos(a) * r; restY = (float)Math.Sin(a) * r;
+            }
         }
 
         // ------------------------------------------------------------ the pages
@@ -758,11 +847,11 @@ namespace RadialBar
             PushButton find = new PushButton(u, dFont, "Find apps");
             find.Width = (int)(110 * u);
             p.AddSide("Add apps from this PC", "Looks through the Start menu and any drives you choose.", find);
-            find.Pressed += delegate { using (FinderForm f = new FinderForm(menuPath, u)) f.ShowDialog(this); };
-            PushButton edit = new PushButton(u, dFont, "Edit items");
+            find.Pressed += delegate { editor.Flush(); using (FinderForm f = new FinderForm(menuPath, u)) f.ShowDialog(this); editor.Load(); MenuSaved(); };
+            PushButton edit = new PushButton(u, dFont, "Open file");
             edit.Width = (int)(110 * u);
-            p.AddSide("Items on the ring", "What each direction does is kept in menu.json.", edit);
-            edit.Pressed += delegate { if (app != null) app.EditMenu(); };
+            p.AddSide("The menu as a file", "The Menu page edits menu.json. You can also open it yourself.", edit);
+            edit.Pressed += delegate { editor.Flush(); if (app != null) app.EditMenu(); };
             return p;
         }
 
@@ -781,7 +870,7 @@ namespace RadialBar
         void Save()
         {
             saveTimer.Stop();
-            try { Config.SaveSettings(menuPath, w); if (stage.Caption != Hint) { stage.Caption = Hint; stage.Invalidate(); } }
+            try { Config.SaveSettings(menuPath, w); if (stage.Caption != NowHint()) { stage.Caption = NowHint(); stage.Invalidate(); } }
             catch (Exception ex) { stage.Caption = "These settings could not be saved: " + ex.Message; stage.Invalidate(); }
         }
 
@@ -811,29 +900,20 @@ namespace RadialBar
         {
             glassTimer.Stop();
             Config now = app != null ? app.Current : null;
-            if (now != null && !ReferenceEquals(now.Items, w.Items)) { w.Items = now.Items; anim = null; }   // menu.json changed meanwhile
+            if (now != null && !ReferenceEquals(now.Items, seenAppItems))   // the app read menu.json again meanwhile
+            {
+                seenAppItems = now.Items;
+                if (!SameShape(w.Items, now.Items)) anim = null;
+                w.Items = now.Items;
+            }
             if (gs != null) gs.Dispose();
             gs = new GlassSession(w, ps, back);
             if (anim == null)
             {
                 anim = new Anim(w);
-                hover = -1; sub = -1; restHover = -1; restSub = -1; restX = 0; restY = 0;
-                // At rest the preview points at an outer option, so the selection and the outer ring are both on show.
-                for (int i = 0; i < w.Items.Count && restHover < 0; i++)
-                {
-                    if (w.Items[i].Outer.Count == 0) continue;
-                    float a0, a1;
-                    Renderer.Span(w, i, 0, out a0, out a1);
-                    double a = (a0 + a1) / 2 * Math.PI / 180;
-                    float r = (Renderer.RO0 + Renderer.RO1) / 2 * ps;
-                    restHover = i; restSub = 0; restX = (float)Math.Cos(a) * r; restY = (float)Math.Sin(a) * r;
-                }
-                if (restHover < 0 && w.Items.Count > 0)
-                {
-                    restHover = 0;
-                    restY = -(Renderer.RI0 + Renderer.RI1) / 2 * ps;
-                }
+                hover = -1; sub = -1;
             }
+            PlaceRest();
             stage.Frame = frame; stage.Alpha = (float)w.Opacity; stage.Zoom = Zoom();
             quiet = 0;
             Advance(0f);
@@ -874,6 +954,7 @@ namespace RadialBar
             MakeHandles(this);
             OnClientSizeChanged(EventArgs.Empty);
             nav.Index = Math.Max(0, Math.Min(pages.Count - 1, page));
+            if (nav.Index == MenuPage && ShotItem >= 0) editor.Select(ShotItem, ShotOption);
             ShowPage();
             for (int i = 0; i < 90; i++) Advance(0.016f);
             Bitmap b = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppArgb);

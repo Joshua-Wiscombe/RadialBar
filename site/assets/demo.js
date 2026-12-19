@@ -1,313 +1,137 @@
+// The hero demo. Every picture of the menu here was drawn by RadialBar itself over this desktop:
+// one picture for each thing the pointer can be on. This script only picks which one to show,
+// using the same rules as the app (which slice, and when the outer ring takes over).
 (function () {
   'use strict';
-  var stage = document.getElementById('stage');
-  var menu = document.getElementById('menu');
-  var out = document.getElementById('out');
+  var stage = document.getElementById('stage'), menu = document.getElementById('menu');
+  var cap = document.getElementById('cap'), out = document.getElementById('out');
   if (!stage || !menu) return;
-
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var NS = 'http://www.w3.org/2000/svg';
-
-  // --- geometry (logical px, before scaling) ---
-  var R0 = 53, R1 = 145;        // main ring
-  var O0 = 152, O1 = 225;       // outer ring
-  var HUB = 56;                 // below this distance: cancel zone
-  var REVEAL = 118, PICK = 150; // outward distance that shows / picks outer options
-  var SPAN = 66, GAP = 3;       // outer options: total span and gap in degrees
-
-  var ICON = {
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>',
-    notes: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h3.5"/>',
-    sound: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
-    mute: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
-    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v5M9.6 13l2.4 2.4 2.4-2.4"/>',
-    camera: '<path d="M4 8.5h3l1.5-2.5h7L17 8.5h3V19H4z"/><circle cx="12" cy="13.5" r="3.2"/>',
-    pause: '<path d="M8.5 5v14M15.5 5v14"/>',
-    play: '<path d="M8 5.5l11 6.5-11 6.5z"/>',
-    keys: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10.5h.01M11 10.5h.01M15 10.5h.01M18 10.5h.01M8 14h8"/>',
-    windows: '<rect x="3.5" y="8.5" width="12" height="10" rx="1.5"/><path d="M8.5 8.5V6.5a1.5 1.5 0 0 1 1.5-1.5h8.5a1.5 1.5 0 0 1 1.5 1.5V14a1.5 1.5 0 0 1-1.5 1.5h-3"/>',
-    mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7.5l8.5 6 8.5-6"/>',
-    redo: '<path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.2h-4.2"/>',
-    prev: '<path d="M19 5.5v13l-9-6.5zM6 5.5v13"/>',
-    next: '<path d="M5 5.5v13l9-6.5zM18 5.5v13"/>',
-    circle: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>',
-    area: '<rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3.2 3"/>',
-    draw: '<path d="M4 19c3-1 3-6 6-6s3.5 4 6 .5 3-6.5 4-8"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    desk: '<rect x="3" y="5" width="18" height="11" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
-    task: '<rect x="3.5" y="5" width="7.5" height="6.5" rx="1"/><rect x="13" y="5" width="7.5" height="6.5" rx="1"/><rect x="3.5" y="13" width="17" height="6" rx="1"/>'
-  };
-
-  var state = { playing: true, muted: false, volume: 45 };
-
-  // Items run clockwise from the top, like the real menu.
+  var A = menu.querySelector('.rf'), B = menu.querySelector('.rf + .rf');
+  // The example menu: each item's name and its outer options (name, width next to its neighbours).
   var ITEMS = [
-    { id: 'browser', label: 'Browser', icon: 'globe', say: function () { return 'Opened Browser'; },
-      outer: [{ label: 'Mail', icon: 'mail', say: function () { return 'Opened Mail'; } },
-              { label: 'Reopen tab', icon: 'redo', say: function () { return 'Pressed Ctrl+Shift+T'; } }] },
-    { id: 'notes', label: 'Notes', icon: 'notes', say: function () { return 'Opened Notes'; },
-      outer: [{ label: 'New note', icon: 'plus', say: function () { return 'Started a new note'; } },
-              { label: 'Recent', icon: 'clock', say: function () { return 'Opened recent notes'; } }] },
-    { id: 'sound', label: 'Sound', icon: 'sound', say: function () { return 'Switched sound output'; },
-      outer: [{ id: 'vol', label: function () { return state.volume + '%'; }, icon: 'sound', slider: true,
-                say: function () { return 'Volume set to ' + state.volume + '%'; } },
-              { id: 'mute', label: function () { return state.muted ? 'Unmute' : 'Mute'; },
-                icon: function () { return state.muted ? 'sound' : 'mute'; },
-                say: function () { state.muted = !state.muted; return state.muted ? 'Muted' : 'Unmuted'; } }] },
-    { id: 'downloads', label: 'Downloads', icon: 'folder', say: function () { return 'Opened Downloads'; } },
-    { id: 'shot', label: 'Screenshot', icon: 'camera', say: function () { return 'Took a full-screen screenshot'; },
-      outer: [{ label: 'Circle', icon: 'circle', say: function () { return 'Screenshot of a circle, copied'; } },
-              { label: 'Area', icon: 'area', say: function () { return 'Screenshot of an area, copied'; } },
-              { label: 'Draw', icon: 'draw', say: function () { return 'Screenshot of a freehand shape, copied'; } }] },
-    { id: 'play', label: function () { return state.playing ? 'Pause' : 'Play'; },
-      icon: function () { return state.playing ? 'pause' : 'play'; },
-      say: function () { state.playing = !state.playing; return state.playing ? 'Playing' : 'Paused'; },
-      outer: [{ label: 'Previous', icon: 'prev', say: function () { return 'Previous track'; } },
-              { label: 'Next', icon: 'next', say: function () { return 'Next track'; } }] },
-    { id: 'sig', label: 'Signature', icon: 'keys', say: function () { return 'Typed your signature'; } },
-    { id: 'win', label: 'Windows', icon: 'windows', say: function () { return 'Showed all windows'; },
-      outer: [{ label: 'Task view', icon: 'task', say: function () { return 'Opened Task view'; } },
-              { label: 'Desktop', icon: 'desk', say: function () { return 'Showed the desktop'; } }] }
+    ['Browser', [['Mail', 1], ['Reopen tab', 1]]],
+    ['Notes', [['New window', 1]]],
+    ['Sound', [['Volume', 2], ['Mute', 1]]],
+    ['Downloads', [['Desktop', 1], ['Documents', 1]]],
+    ['Screenshot', [['Draw', 1], ['Area', 1], ['Circle', 1]]],
+    ['Pause', [['Next', 1], ['Previous', 1]]],
+    ['Signature', []],
+    ['Windows', [['Show desktop', 1], ['Lock', 1]]]
   ];
-
-  function val(v) { return typeof v === 'function' ? v() : v; }
-  function rad(d) { return d * Math.PI / 180; }
-  function pt(r, a) { return [r * Math.sin(rad(a)), -r * Math.cos(rad(a))]; }
-
-  // clip-path polygon for an annular sector inside a box of half-size H
-  function sectorPath(r0, r1, a0, a1, H) {
-    var pts = [], n = Math.max(3, Math.ceil((a1 - a0) / 4)), i, p;
-    for (i = 0; i <= n; i++) { p = pt(r1, a0 + (a1 - a0) * i / n); pts.push((H + p[0]).toFixed(1) + 'px ' + (H + p[1]).toFixed(1) + 'px'); }
-    for (i = n; i >= 0; i--) { p = pt(r0, a0 + (a1 - a0) * i / n); pts.push((H + p[0]).toFixed(1) + 'px ' + (H + p[1]).toFixed(1) + 'px'); }
-    return 'polygon(' + pts.join(',') + ')';
+  var R0 = 30, RI1 = 138, MINSUB = 25, N = ITEMS.length, STEP = 360 / N;   // the app's own measurements
+  function url(n) { return 'assets/demo/' + n + '.webp'; }
+  function units(i) { var u = 0; ITEMS[i][1].forEach(function (o) { u += o[1]; }); return u; }
+  function fan(i) { return Math.min(360, Math.max(STEP, units(i) * MINSUB)); }
+  function norm(a) { a = ((a + 180) % 360 + 360) % 360 - 180; return a; }
+  function subIndex(rel, i) {
+    var f = fan(i), u = units(i), at = -f / 2, o = ITEMS[i][1];
+    for (var j = 0; j < o.length; j++) { at += f * o[j][1] / u; if (rel < at) return j; }
+    return o.length - 1;
   }
 
-  function el(tag, cls, parent) { var e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
-  function svgIcon(name) {
-    var s = document.createElementNS(NS, 'svg');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = ICON[name];
-    return s;
-  }
-  function setLab(lab, label, icon) {
-    lab.textContent = '';
-    lab.appendChild(svgIcon(icon));
-    var t = el('span', null, lab); t.textContent = label;
-  }
-
-  // --- build the menu once ---
-  var ring = el('div', 'g ring', menu);
-  el('div', 'rim', menu);
-  var hub = el('div', 'hub', menu);
-  var bead = el('div', 'bead', hub);
-  var H = R1 + 1, HO = O1 + 1;
-
-  ITEMS.forEach(function (it, i) {
-    var a = i * 45;
-    it.angle = a;
-    it.sector = el('div', 'sector', menu);
-    it.sector.style.cssText = 'left:' + (-H) + 'px;top:' + (-H) + 'px;width:' + (2 * H) + 'px;height:' + (2 * H) + 'px;clip-path:' + sectorPath(R0 + 2, R1 - 2, a - 22, a + 22, H);
-    var p = pt(99, a);
-    it.lab = el('div', 'lab', menu);
-    it.lab.style.left = p[0] + 'px'; it.lab.style.top = p[1] + 'px';
-    setLab(it.lab, val(it.label), val(it.icon));
-    if (it.outer) {
-      var n = it.outer.length, w = (SPAN - GAP * (n - 1)) / n;
-      it.box = el('div', 'outer', menu);
-      it.outer.forEach(function (o, k) {
-        var a0 = a - SPAN / 2 + k * (w + GAP), a1 = a0 + w;
-        o.a0 = a0 - a; o.a1 = a1 - a;
-        o.sector = el('div', 'sector g', it.box);
-        o.sector.style.cssText = 'left:' + (-HO) + 'px;top:' + (-HO) + 'px;width:' + (2 * HO) + 'px;height:' + (2 * HO) + 'px;clip-path:' + sectorPath(O0, O1, a0, a1, HO);
-        var q = pt((O0 + O1) / 2 + 1, (a0 + a1) / 2);
-        o.lab = el('div', 'lab', it.box);
-        o.lab.style.left = q[0] + 'px'; o.lab.style.top = q[1] + 'px';
-        setLab(o.lab, val(o.label), val(o.icon));
-      });
+  var hover = -1, sub = -1;
+  function hit(dx, dy) {
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < R0) { hover = -1; sub = -1; return; }
+    var ang = Math.atan2(dy, dx) * 180 / Math.PI, far = dist > RI1 + 4;
+    // Out in the outer ring, the open fan keeps the pointer even where it overlaps its neighbours.
+    if (far && hover >= 0 && ITEMS[hover][1].length) {
+      var rel = norm(ang - (-90 + hover * STEP));
+      if (Math.abs(rel) <= fan(hover) / 2) { sub = subIndex(rel, hover); return; }
     }
-  });
+    var idx = Math.floor((((ang + 90 + STEP / 2) % 360) + 360) % 360 / STEP);
+    if (idx >= N) idx = N - 1;
+    hover = idx; sub = -1;
+    if (far && ITEMS[idx][1].length) sub = subIndex(norm(ang - (-90 + idx * STEP)), idx);
+  }
+  function frameName() { return hover < 0 ? 'r' : sub < 0 ? 'h' + hover : 'h' + hover + 's' + sub; }
 
-  function refreshLabels() {
-    ITEMS.forEach(function (it) {
-      setLab(it.lab, val(it.label), val(it.icon));
-      if (it.outer) it.outer.forEach(function (o) { setLab(o.lab, val(o.label), val(o.icon)); });
+  // Two layers: the next picture fades in over the current one, then becomes the current one.
+  var shown = 'r', want = 'r', busy = false;
+  function ready(img) { return img.decode ? img.decode().catch(function () { }) : Promise.resolve(); }
+  function step() {
+    if (busy || shown === want) return;
+    busy = true;
+    var n = want;
+    B.src = url(n);
+    ready(B).then(function () {
+      B.classList.add('on');
+      setTimeout(function () {
+        A.src = url(n);
+        ready(A).then(function () {
+          B.classList.add('cut'); B.classList.remove('on'); void B.offsetWidth; B.classList.remove('cut');
+          shown = n; busy = false; step();
+        });
+      }, 90);
     });
   }
+  function show(n) { want = n; step(); }
 
-  // --- interaction ---
-  var open = false, cx = 0, cy = 0, s = 1, sel = -1, opt = -1, pid = null, holdTimer = null, touchStart = null, outTimer = null, restTimer = null;
-
-  // Scale to the shorter side, so the outer options always fit inside the stage.
-  function scaleFor(rect) { return Math.max(.5, Math.min(1.2, Math.min(rect.width, rect.height) / 470)); }
-
-  function place() {
-    menu.style.setProperty('--cx', cx + 'px'); menu.style.setProperty('--cy', cy + 'px'); menu.style.setProperty('--s', s);
+  // The other pictures are fetched once the page has settled, or the moment the pointer arrives.
+  var kept = [], loaded = false;
+  function preload() {
+    if (loaded) return; loaded = true;
+    var names = [];
+    ITEMS.forEach(function (it, i) { names.push('h' + i); it[1].forEach(function (o, j) { names.push('h' + i + 's' + j); }); });
+    names.forEach(function (n) { var im = new Image(); im.src = url(n); kept.push(im); });
   }
+  if (document.readyState === 'complete') setTimeout(preload, 600); else window.addEventListener('load', function () { setTimeout(preload, 600); });
+  stage.addEventListener('pointerenter', preload);
 
-  // Pop the menu open at the current place: hide it at once, then let it scale in (no sliding).
-  function pop(animate) {
-    menu.classList.add('instant');
-    menu.classList.remove('open');
-    place();
-    void menu.offsetWidth;
-    if (animate && !reduce.matches) { menu.classList.remove('instant'); void menu.offsetWidth; }
-    menu.classList.add('open');
-    if (!animate || reduce.matches) { void menu.offsetWidth; menu.classList.toggle('instant', reduce.matches); }
+  // The pointer is measured from the middle of the menu, so the part that lights up is the part under it.
+  var pid = null, holdTimer = 0, touchStart = null, touching = false, outTimer = 0;
+  function point(x, y) {
+    var r = menu.getBoundingClientRect(), k = r.width / 500;   // screen pixels for each of the app's own pixels
+    var dx = (x - (r.left + r.width / 2)) / k, dy = (y - (r.top + r.height / 2)) / k;
+    if (Math.sqrt(dx * dx + dy * dy) > 262) { hover = -1; sub = -1; } else hit(dx, dy);
+    stage.classList.toggle('live', hover >= 0);
+    show(frameName());
   }
-
-  // Resting state: the menu sits open in the middle of the stage, so the product is visible
-  // before anyone touches it. Pressing anywhere moves it to the pointer, like the real app.
-  function rest(animate) {
-    var rect = stage.getBoundingClientRect();
-    s = scaleFor(rect);
-    cx = rect.width / 2; cy = rect.height / 2;
-    sel = -1; opt = -1;
-    refreshLabels();
-    paint(0, 0, 0);
-    pop(animate);
-  }
-
-  function show(x, y, rect) {
-    s = scaleFor(rect);
-    var m = (O1 * s) + 6;
-    cx = rect.width > 2 * m ? Math.max(m, Math.min(rect.width - m, x)) : rect.width / 2;
-    cy = rect.height > 2 * m ? Math.max(m, Math.min(rect.height - m, y)) : rect.height / 2;
-    clearTimeout(restTimer); restTimer = null;
-    refreshLabels();
-    clearTimeout(outTimer); out.classList.remove('show'); stage.classList.remove('told');
-    stage.classList.add('live');
-    open = true; sel = -1; opt = -1;
-    paint(0, 0, 0);
-    pop(true);
-  }
-
-  function paint(dx, dy, d) {
-    var bx = 0, by = 0;
-    if (d > 0) { var k = Math.min(d, 18) / 18 * 6; bx = dx / d * k; by = dy / d * k; }
-    bead.style.transform = 'translate(' + bx + 'px,' + by + 'px)';
-    ITEMS.forEach(function (it, i) {
-      var on = i === sel;
-      it.sector.classList.toggle('sel', on);
-      if (on) { var p = pt(5, it.angle); it.sector.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) scale(1.035)'; }
-      else it.sector.style.transform = '';
-      if (it.box) {
-        var show = on && d > REVEAL;
-        it.box.classList.toggle('on', show);
-        it.outer.forEach(function (o, k) { o.sector.classList.toggle('sel', show && k === opt); });
-      }
-    });
-  }
-
-  function update(px, py) {
-    var rect = stage.getBoundingClientRect();
-    var dx = (px - rect.left - cx) / s, dy = (py - rect.top - cy) / s;
-    var d = Math.hypot(dx, dy);
-    var th = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-    var prev = sel, prevOpt = opt;
-    if (d < HUB) { sel = -1; opt = -1; paint(dx, dy, d); return; }
-    var cand = Math.floor(((th + 22.5) % 360) / 45);
-    // keep the item while reaching out to its wider outer options
-    if (prev >= 0 && d > REVEAL && ITEMS[prev].outer) {
-      var dl = ((th - ITEMS[prev].angle + 540) % 360) - 180;
-      if (Math.abs(dl) <= SPAN / 2) cand = prev;
-    }
-    sel = cand;
-    opt = -1;
-    var it = ITEMS[sel];
-    if (it.outer && d > PICK) {
-      var dd = ((th - it.angle + 540) % 360) - 180;
-      it.outer.forEach(function (o, k) { if (dd >= o.a0 && dd <= o.a1) opt = k; });
-      if (opt >= 0 && it.outer[opt].slider) {
-        var o = it.outer[opt];
-        state.volume = Math.round(Math.max(0, Math.min(100, (dd - o.a0) / (o.a1 - o.a0) * 100)) / 5) * 5;
-        setLab(o.lab, val(o.label), val(o.icon));
-      }
-    }
-    paint(dx, dy, d);
-  }
-
-  function say(msg) {
-    out.textContent = msg + ' (demo)';
-    out.classList.add('show');
-    stage.classList.add('told');
+  function rest() { hover = -1; sub = -1; stage.classList.remove('live'); show('r'); }
+  function pick() {
+    if (hover < 0) return;
+    var name = sub >= 0 ? ITEMS[hover][1][sub][0] : ITEMS[hover][0];
+    out.textContent = 'You picked ' + name + '. On your PC, that would run now.';
+    out.classList.add('show'); stage.classList.add('told');
     clearTimeout(outTimer);
-    outTimer = setTimeout(function () { out.classList.remove('show'); stage.classList.remove('told'); }, 2600);
+    outTimer = setTimeout(function () { out.classList.remove('show'); stage.classList.remove('told'); }, 2800);
   }
-
-  function close(run) {
-    if (!open) return;
-    var msg;
-    if (run && sel >= 0) {
-      var it = ITEMS[sel];
-      msg = (opt >= 0 && it.outer) ? it.outer[opt].say() : it.say();
-    } else msg = 'Cancelled';
-    open = false;
-    menu.classList.remove('instant');
-    menu.classList.remove('open');
-    stage.classList.remove('live');
-    say(msg);
-    clearTimeout(restTimer);
-    restTimer = setTimeout(function () { restTimer = null; if (!open) rest(true); }, 1100);
-  }
-
-  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; touchStart = null; }
+  function cancelHold() { clearTimeout(holdTimer); holdTimer = 0; touchStart = null; }
 
   stage.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse' && e.button === 2) { if (open) close(false); return; }
-    if (e.pointerType === 'mouse' && e.button > 1) return;
-    if (open) return;
-    var rect = stage.getBoundingClientRect();
-    var x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (e.button === 2) return;
+    preload();
     pid = e.pointerId;
-    if (e.pointerType === 'mouse') {
-      e.preventDefault();
-      try { stage.setPointerCapture(pid); } catch (_) {}
-      show(x, y, rect);
-    } else {
-      // touch: short hold, so the page can still scroll when you swipe past the demo
+    if (e.pointerType === 'touch') {
+      // A finger has to rest for a moment first, so scrolling past the picture still scrolls.
       touchStart = { x: e.clientX, y: e.clientY };
-      holdTimer = setTimeout(function () {
-        holdTimer = null;
-        try { stage.setPointerCapture(pid); } catch (_) {}
-        show(x, y, rect);
-        update(touchStart.x, touchStart.y);
-      }, 200);
-    }
+      holdTimer = setTimeout(function () { holdTimer = 0; if (touchStart) { touching = true; point(touchStart.x, touchStart.y); } }, 200);
+    } else point(e.clientX, e.clientY);
   });
-
   stage.addEventListener('pointermove', function (e) {
-    if (holdTimer && touchStart && Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y) > 8) cancelHold();
-    if (open && e.pointerId === pid) update(e.clientX, e.clientY);
+    if (e.pointerType === 'touch') {
+      if (holdTimer && touchStart && Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y) > 8) cancelHold();
+      if (touching && e.pointerId === pid) point(e.clientX, e.clientY);
+    } else point(e.clientX, e.clientY);
   });
-
   function up(e) {
-    if (e.pointerId !== pid) return;
-    cancelHold();
-    if (open) close(e.type === 'pointerup');
+    if (e.pointerType === 'touch') {
+      if (e.pointerId !== pid) return;
+      cancelHold();
+      if (touching) { touching = false; if (e.type === 'pointerup') pick(); rest(); }
+    } else if (e.type === 'pointerup' && e.button !== 2) { pick(); }
     pid = null;
   }
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
-  stage.addEventListener('lostpointercapture', function (e) { if (open && e.pointerId === pid) { close(false); pid = null; } });
-
-  stage.addEventListener('touchmove', function (e) { if (open && e.cancelable) e.preventDefault(); }, { passive: false });
-  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); if (open) close(false); });
+  stage.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') rest(); });
+  stage.addEventListener('touchmove', function (e) { if (touching && e.cancelable) e.preventDefault(); }, { passive: false });
+  stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   stage.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });
   stage.addEventListener('auxclick', function (e) { e.preventDefault(); });
   stage.addEventListener('selectstart', function (e) { e.preventDefault(); });
   stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
-  window.addEventListener('blur', function () { if (open) { close(false); pid = null; } });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) { close(false); } });
-
-  // keep the resting menu centred when the stage changes size
-  var sizeFrame = 0;
-  window.addEventListener('resize', function () {
-    cancelAnimationFrame(sizeFrame);
-    sizeFrame = requestAnimationFrame(function () { if (!open && !restTimer) rest(false); });
-  });
-
-  rest(true);
+  window.addEventListener('blur', rest);
 })();
 
 // Settings: switch the screenshot between the Look and Buttons pages.

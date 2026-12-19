@@ -80,36 +80,20 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 .demo-help{margin-top:14px;font-size:.875rem;color:var(--muted)}
 
 /* stage: a desktop with two windows open, and the live menu resting on it */
-.stage{position:relative;height:clamp(460px,46vw,600px);border-radius:24px;overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1px solid rgba(255,255,255,.12);isolation:isolate;background:#17143a;
+.stage{position:relative;height:clamp(460px,46vw,600px);border-radius:24px;overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1px solid rgba(255,255,255,.12);isolation:isolate;background:#1b1746;
   transform:perspective(1600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-origin:50% 62%;box-shadow:0 46px 90px -34px rgba(0,0,0,.75)}
 /* a soft light that follows the pointer across the scene */
 .stage::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
   background:radial-gradient(42% 62% at calc(50% + var(--px,0)*38%) calc(42% + var(--py,0)*38%),rgba(255,255,255,.11),rgba(255,255,255,0) 70%)}
-.desk{position:absolute;inset:0;pointer-events:none}
-.desk::before{content:"";position:absolute;inset:-5%;transform:translate3d(calc(var(--px,0)*-8px),calc(var(--py,0)*-6px),0);
-  background:
-    radial-gradient(58% 80% at 8% 104%,#ff8f5a 0,rgba(255,143,90,0) 62%),
-    radial-gradient(46% 70% at 96% -6%,#ffc46b 0,rgba(255,196,107,0) 60%),
-    radial-gradient(60% 90% at 70% 110%,#e8457e 0,rgba(232,69,126,0) 64%),
-    radial-gradient(70% 90% at 30% -10%,#2f6fd6 0,rgba(47,111,214,0) 66%),
-    #1b1746}
-.dw{position:absolute;border-radius:10px;overflow:hidden;box-shadow:0 26px 60px rgba(10,6,34,.5),0 0 0 1px rgba(255,255,255,.1);font:400 13px/1.55 var(--font)}
-.dw-bar{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 14px;font-size:12px}
-.dw-bar em{font-style:normal;letter-spacing:.04em;opacity:.55}
-.dw-code{left:7%;top:11%;width:43%;height:74%;background:#14161c;color:#cfd4dc;transform:translate3d(calc(var(--px,0)*-16px),calc(var(--py,0)*-11px),0)}
-.dw-code .dw-bar{background:#1c1f27;color:#a9afbb}
-.dw-code pre{margin:0;padding:14px 16px;font:400 12.5px/1.7 var(--mono);white-space:pre;overflow:hidden}
-.dw .k{color:#8fc7f4}.dw .s{color:#e9b57d}.dw .p{color:#7d8492}.dw .b{color:#c4a7f5}
-.dw-note{right:7%;top:19%;width:33%;height:66%;background:#f4f1ea;color:#23242a;transform:translate3d(calc(var(--px,0)*-30px),calc(var(--py,0)*-20px),0)}
-.dw-note .dw-bar{background:#e9e5dc;color:#5d5f68}
-.dw-doc{padding:18px 22px}
-.dw-doc h4{margin:0 0 10px;font:600 19px/1.2 var(--display)}
-.dw-doc ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px}
-.dw-doc li{position:relative;padding-left:24px}
-.dw-doc li::before{content:"";position:absolute;left:0;top:3px;width:14px;height:14px;border-radius:4px;border:1.5px solid #8d8f98;box-sizing:border-box}
-.dw-doc li.done{color:#85878f;text-decoration:line-through}
-.dw-doc li.done::before{background:#23242a;border-color:#23242a}
-.dw-doc p{color:#55575f}
+/* The desktop is one picture, and the menu on it is a stack of pictures drawn by the app itself over that same desktop.
+   Both are sized from the stage so they always line up: the scene covers the stage, the menu sits in its middle. */
+.stage{container-type:size}
+.scene{position:absolute;left:50%;top:50%;width:max(100cqw,200cqh);height:max(50cqw,100cqh);max-width:none;transform:translate(-50%,-50%);pointer-events:none}
+.rm{position:absolute;left:50%;top:50%;width:max(43.1034cqw,86.2069cqh);height:max(43.1034cqw,86.2069cqh);transform:translate(-50%,-50%);pointer-events:none}
+.rf{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.rf+.rf{opacity:0;transition:opacity .09s linear}
+.rf+.rf.on{opacity:1}
+.rf+.rf.cut{transition:none}
 .cap{position:absolute;left:16px;bottom:16px;display:inline-flex;align-items:center;gap:10px;max-width:calc(100% - 32px);padding:9px 14px 9px 11px;border-radius:12px;
   background:rgba(11,12,15,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:500 .875rem/1.3 var(--font);pointer-events:none;transition:opacity .2s var(--ease)}
 .cap svg{width:20px;height:20px;flex:none;fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round}
@@ -117,30 +101,9 @@ section,.top,.foot{max-width:calc(var(--max) + var(--pad)*2);margin-inline:auto;
 .for-touch{display:none}
 @media (hover:none) and (pointer:coarse){.for-touch{display:inline}.for-mouse{display:none}}
 .stage.live .cap,.stage.told .cap{opacity:0}
+.stage{cursor:default}
 .out{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 32px);text-align:center;font:600 .9375rem/1.3 var(--font);color:#fff;background:rgba(11,12,15,.78);border-radius:12px;padding:9px 16px;opacity:0;transition:opacity .2s var(--ease);pointer-events:none;white-space:nowrap}
 .out.show{opacity:1}
-
-/* demo menu (logical px; scaled by --s) */
-.menu{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transform:translate(var(--cx),var(--cy)) scale(calc(var(--s) * .6));transition:opacity .12s ease-out,transform .32s cubic-bezier(.34,1.56,.64,1)}
-.menu.open{opacity:1;transform:translate(var(--cx),var(--cy)) scale(var(--s))}
-.menu.instant,.menu.instant *{transition:none!important}
-.g{position:absolute;left:0;top:0;--gb:blur(7px) saturate(1.4);-webkit-backdrop-filter:var(--gb);backdrop-filter:var(--gb);background:rgba(18,20,26,.42)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.g{background:rgba(40,42,52,.72)}}
-.ring{width:290px;height:290px;margin:-145px 0 0 -145px;border-radius:50%;
-  -webkit-mask:radial-gradient(circle,transparent 0 52px,#000 53px);mask:radial-gradient(circle,transparent 0 52px,#000 53px);
-  box-shadow:inset 0 0 0 1.5px #ffffff55;}
-.rim{position:absolute;left:-146px;top:-146px;width:292px;height:292px;border-radius:50%;border:1.5px solid #ffffff66;box-shadow:0 14px 40px #0005,inset 0 0 28px #ffffff1f;pointer-events:none}
-.hub{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;border:1.5px solid #ffffff55;background:radial-gradient(circle at 40% 35%,#ffffff2e,#ffffff08)}
-.bead{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff9}
-.sector{position:absolute;pointer-events:none;transition:transform .34s cubic-bezier(.34,1.56,.64,1),background .12s}
-.sector.sel{background:rgba(255,255,255,.28)}
-.lab{position:absolute;display:grid;justify-items:center;gap:3px;width:84px;margin:-26px 0 0 -42px;color:#fff;font:600 13px/1.1 var(--font);text-align:center;pointer-events:none;text-shadow:0 1px 6px #0007}
-.lab svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.outer{position:absolute;left:0;top:0;opacity:0;transform:scale(.85);transition:opacity .14s,transform .3s cubic-bezier(.34,1.56,.64,1)}
-.outer.on{opacity:1;transform:scale(1)}
-.outer .lab{width:78px;margin:-24px 0 0 -39px}
-.outer .lab svg{width:22px;height:22px}
-.outer .sector.sel{background:rgba(255,255,255,.36)}
 
 /* how it works: the gesture as three frames in one strip */
 .how{padding-block:clamp(72px,9vw,120px)}
@@ -313,9 +276,6 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
   .inst{grid-template-columns:1fr}
   .inst li{min-height:0}
   .stage{height:auto;aspect-ratio:1/1.12;min-height:360px}
-  .dw-code{left:4%;top:5%;width:74%;height:50%}
-  .dw-note{right:4%;top:44%;width:66%;height:44%}
-  .dw-code pre{font-size:11px}
 }
 @media (max-width:600px){
   .top{gap:16px}

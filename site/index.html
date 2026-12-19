@@ -16,6 +16,8 @@
 <meta property="og:url" content="https://radialbar.pages.dev/">
 <meta property="og:image:alt" content="The RadialBar menu drawn as glass over a colourful backdrop, Browser selected with two outer options.">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="assets/demo/scene.webp">
+<link rel="preload" as="image" href="assets/demo/r.webp">
 <link rel="stylesheet" href="assets/style.css">
 <script>document.documentElement.className += ' js';</script>
 </head>
@@ -73,38 +75,12 @@
 
   <div class="demo">
     <div id="stage" class="stage" aria-describedby="demo-help" aria-label="Interactive demo of the RadialBar menu">
-      <div class="desk" aria-hidden="true">
-        <div class="dw dw-code"><div class="dw-bar"><span>menu.json</span><em>&ndash;&ensp;&#9633;&ensp;&times;</em></div>
-<pre><span class="p">{</span>
-  <span class="k">&quot;items&quot;</span><span class="p">:</span><span class="p"> [</span>
-<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Browser&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;https://example.com&quot;</span><span class="p">,</span>
-      <span class="k">&quot;outer&quot;</span><span class="p">:</span><span class="p"> [</span>
-<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Mail&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;https://mail.example.com&quot;</span><span class="p"> },</span>
-<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Reopen tab&quot;</span><span class="p">, </span><span class="k">&quot;keys&quot;</span><span class="p">:</span> <span class="s">&quot;ctrl+shift+t&quot;</span><span class="p"> }</span>
-<span class="p">      ] },</span>
-<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Notes&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;notepad.exe&quot;</span><span class="p"> },</span>
-<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Sound&quot;</span><span class="p">, </span><span class="k">&quot;audio&quot;</span><span class="p">:</span> <span class="s">&quot;next&quot;</span><span class="p">,</span>
-      <span class="k">&quot;outer&quot;</span><span class="p">:</span><span class="p"> [</span>
-<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Volume&quot;</span><span class="p">, </span><span class="k">&quot;volume&quot;</span><span class="p">:</span> <span class="b">true</span><span class="p"> },</span>
-<span class="p">        { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Mute&quot;</span><span class="p">, </span><span class="k">&quot;keys&quot;</span><span class="p">:</span> <span class="s">&quot;mute&quot;</span><span class="p"> }</span>
-<span class="p">      ] },</span>
-<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Downloads&quot;</span><span class="p">, </span><span class="k">&quot;open&quot;</span><span class="p">:</span> <span class="s">&quot;%USERPROFILE%\\Downloads&quot;</span><span class="p"> },</span>
-<span class="p">    { </span><span class="k">&quot;label&quot;</span><span class="p">:</span> <span class="s">&quot;Signature&quot;</span><span class="p">, </span><span class="k">&quot;steps&quot;</span><span class="p">: [ { </span><span class="k">&quot;text&quot;</span><span class="p">:</span> <span class="s">&quot;Kind regards,&quot;</span><span class="p"> } ] }</span>
-<span class="p">  ]</span>
-<span class="p">}</span></pre></div>
-        <div class="dw dw-note"><div class="dw-bar"><span>Thursday upload</span><em>&ndash;&ensp;&#9633;&ensp;&times;</em></div>
-          <div class="dw-doc">
-            <h4>Thursday upload</h4>
-            <ul><li class="done">Cut the intro down to twenty seconds</li><li class="done">Fix the audio drift after the second clip</li><li>Colour pass on the outdoor shots</li><li>Export three thumbnail options</li><li>Write the description and chapters</li></ul>
-            <p>Music is too loud under the voice from 4:10. Bring it down and check it on headphones and on the monitor speakers before exporting.</p>
-          </div>
-        </div>
-      </div>
-      <div id="menu" class="menu" aria-hidden="true"></div>
-      <p id="cap" class="cap" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="4.5"/><path class="wheel" d="M10 5.5v3"/></svg><span class="for-mouse">Press and hold anywhere here, move toward an item, let go</span><span class="for-touch">Touch and hold anywhere here, slide toward an item, lift</span></p>
+      <img class="scene" src="assets/demo/scene.webp" width="2320" height="1160" alt="" draggable="false">
+      <div id="menu" class="rm" aria-hidden="true"><img class="rf" src="assets/demo/r.webp" width="800" height="800" alt="" draggable="false"><img class="rf" width="800" height="800" alt="" draggable="false"></div>
+      <p id="cap" class="cap" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="4.5"/><path class="wheel" d="M10 5.5v3"/></svg><span class="for-mouse">Move over the menu, click to pick</span><span class="for-touch">Touch and hold the menu, slide, lift</span></p>
       <p id="out" class="out" role="status" aria-live="polite"></p>
     </div>
-    <p id="demo-help" class="demo-help">This demo needs a mouse or a touch screen, and nothing really opens. Let go in the middle, or right-click, to cancel.</p>
+    <p id="demo-help" class="demo-help">This is the real menu: every picture of it here was drawn by RadialBar itself. On your PC it opens around the pointer wherever you hold the middle button, and letting go picks. Here it stays put, and nothing really opens.</p>
   </div>
 </section>
 

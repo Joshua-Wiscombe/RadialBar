@@ -99,7 +99,14 @@ Right-click the RadialBar icon near the clock and choose **Settings**. Every cha
 | Look | Size, blur, tint, edge bend, light, opacity |
 | Feel | How much the glass reacts, animation speed, the hold before opening, sounds |
 | Buttons | Which mouse button opens the menu, and which one turns RadialBar on and off |
+| Menu | What is on the ring: add, rename, reorder and remove items, say what each one does, and set the size of each option further out |
 | Apps | Apps where RadialBar stays off, start with Windows, **Find apps** |
+
+### Edit the menu
+
+The **Menu** page lists what is on the ring on the left and, for the item you pick, its options further out on the right. Add an item or an option, give it a name, and choose what it does: open a program, file, folder or web address, press a shortcut, type some text, or act as a folder that only holds options. **Up** and **Down** change the order, and **Remove** asks once before it removes.
+
+Each option further out has a **Size**. Make one smaller and the fan around it narrows, which helps when a wide fan reaches into the item next to it. Changes are saved as you make them and show in the preview straight away. The menu as it was when you opened Settings is kept as `menu.backup.json`.
 
 ### Find apps
 
@@ -179,6 +186,7 @@ Run `build.cmd`, then `install.cmd` to put the new build in place. `build.cmd` u
 | `RadialBar.cs` | The app: the mouse hook, the glass drawing, the actions |
 | `Settings.cs` | The settings window |
 | `Finder.cs` | The Find apps window and the app scan |
+| `Editor.cs` | The Menu page of the settings window |
 
 ## Good to know
 

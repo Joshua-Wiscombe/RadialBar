@@ -44,14 +44,6 @@
     window.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') { mx = e.clientX; my = e.clientY; aim(); } }, { passive: true });
     window.addEventListener('scroll', aim, { passive: true });
     window.addEventListener('resize', aim);
-    // A press lays the scene flat at once, so the menu opens exactly under the pointer.
-    document.addEventListener('pointerdown', function (e) {
-      if (!stage.contains(e.target)) return;
-      held = true; cur.rx = 0; cur.ry = 0; tgt.rx = 0; tgt.ry = 0; apply();
-    }, true);
-    var release = function () { if (held) { held = false; aim(); } };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
     aim();
   }
 
